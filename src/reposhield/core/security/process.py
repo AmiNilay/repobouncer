@@ -1,6 +1,7 @@
 """Safe subprocess execution: argument lists only, never a shell."""
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -15,6 +16,7 @@ def run_command(
     cwd: Path | None = None,
     timeout: float = 60.0,
     input_bytes: bytes | None = None,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
     """Run a command without a shell. Output is returned as bytes; callers decode."""
     try:
@@ -25,6 +27,7 @@ def run_command(
             capture_output=True,
             timeout=timeout,
             shell=False,
+            env={**os.environ, **env} if env else None,
             check=False,
         )
     except subprocess.TimeoutExpired as err:

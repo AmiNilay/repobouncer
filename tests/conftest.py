@@ -38,6 +38,29 @@ def _find_osv() -> str | None:
     return None
 
 
+def _find_semgrep() -> str | None:
+    env = os.environ.get("REPOSHIELD_SEMGREP_PATH")
+    if env and Path(env).is_file():
+        return env
+    found = shutil.which("semgrep")
+    if found:
+        return found
+    exe = Path(__file__).resolve().parent.parent / ".venv" / "Scripts" / "semgrep.exe"
+    nix = exe.parent.parent / "bin" / "semgrep"
+    for cand in (exe, nix):
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
+@pytest.fixture(scope="session")
+def semgrep_binary() -> str:
+    path = _find_semgrep()
+    if path is None:
+        pytest.skip("semgrep binary not installed")
+    return path
+
+
 @pytest.fixture(scope="session")
 def osv_binary() -> str:
     path = _find_osv()

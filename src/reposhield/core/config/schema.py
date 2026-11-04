@@ -71,8 +71,12 @@ class ScannerConfig(BaseModel):
         default=True,
         description="Enable configuration file scanning (Docker, CI workflows)."
     )
+    semgrep_rulesets: list[str] = Field(
+        default_factory=lambda: ["p/python", "p/javascript", "p/typescript", "p/java", "p/security-audit"],
+        description="Semgrep registry rule packs (p/<name> or r/<name> only).",
+    )
     scanner_timeout_seconds: int = Field(
-        default=60,
+        default=120,
         description="Maximum seconds to allow any individual scanner to execute before timeout."
     )
 

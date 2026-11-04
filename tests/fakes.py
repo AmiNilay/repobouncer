@@ -36,3 +36,52 @@ def safe_files() -> dict[str, str]:
         "src/math_utils.py": "def add(a, b):\n    return a + b\n",
         "config.example.yaml": "token: ${TOKEN}\npassword: changeme\n",
     }
+
+
+def insecure_code_files() -> dict[str, str]:
+    """Intentionally insecure code (never executed); each file should produce >=1 finding."""
+    return {
+        "app/cmd.py": (
+            "import subprocess\n\n\ndef run(user_cmd):\n"
+            "    subprocess.call(user_cmd, shell=True)\n"
+        ),
+        "app/deser.py": (
+            "import pickle\n\n\ndef load(blob):\n    return pickle.loads(blob)\n"
+        ),
+        "app/crypto.py": (
+            "import hashlib\n\n\ndef digest(pw):\n    return hashlib.md5(pw.encode()).hexdigest()\n"
+        ),
+        "web/eval.js": (
+            "function run(req, res) {\n  const out = eval(req.query.code);\n  res.send(out);\n}\n"
+        ),
+        "web/exec.js": (
+            "const { exec } = require('child_process');\n"
+            "function run(req, res) {\n  exec('ls ' + req.query.dir, (e, out) => res.send(out));\n}\n"
+        ),
+        "src/Query.java": (
+            "import java.sql.*;\n\npublic class Query {\n"
+            "  public ResultSet find(Connection c, String name) throws SQLException {\n"
+            "    Statement s = c.createStatement();\n"
+            "    return s.executeQuery(\"SELECT * FROM users WHERE name = '\" + name + \"'\");\n  }\n}\n"
+        ),
+    }
+
+
+def safe_code_files() -> dict[str, str]:
+    """Secure counterparts that should NOT produce security findings."""
+    return {
+        "app/safe_cmd.py": (
+            "import subprocess\n\n\ndef run():\n    subprocess.run([\"ls\", \"-l\"], check=True)\n"
+        ),
+        "app/safe_hash.py": (
+            "import hashlib\n\n\ndef digest(data: bytes) -> str:\n    return hashlib.sha256(data).hexdigest()\n"
+        ),
+        "app/safe_json.py": "import json\n\n\ndef load(blob):\n    return json.loads(blob)\n",
+        "web/safe.js": "function add(a, b) {\n  return a + b;\n}\nmodule.exports = { add };\n",
+        "src/SafeQuery.java": (
+            "import java.sql.*;\n\npublic class SafeQuery {\n"
+            "  public ResultSet find(Connection c, String name) throws SQLException {\n"
+            "    PreparedStatement s = c.prepareStatement(\"SELECT * FROM users WHERE name = ?\");\n"
+            "    s.setString(1, name);\n    return s.executeQuery();\n  }\n}\n"
+        ),
+    }

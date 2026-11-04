@@ -1,10 +1,11 @@
 """Maps scan modules to scanner adapters."""
 from __future__ import annotations
 
-from reposhield.core.models import VulnerabilityCategory
-from reposhield.core.scanners.base import PendingScanner, Scanner
+from reposhield.core.scanners.base import Scanner
+from reposhield.core.scanners.config_scan import ConfigScanner
 from reposhield.core.scanners.gitleaks import GitleaksScanner
 from reposhield.core.scanners.osv import OsvScanner
+from reposhield.core.scanners.semgrep import SemgrepScanner
 
 MODULES = ("secrets", "dependencies", "code", "configuration")
 
@@ -14,8 +15,8 @@ def get_scanners(modules: list[str]) -> list[Scanner]:
     available: dict[str, Scanner] = {
         "secrets": GitleaksScanner(),
         "dependencies": OsvScanner(),
-        "code": PendingScanner("semgrep", VulnerabilityCategory.SAST, 5),
-        "configuration": PendingScanner("config-scanner", VulnerabilityCategory.CONFIGURATION, 5),
+        "code": SemgrepScanner(),
+        "configuration": ConfigScanner(),
     }
     unknown = [m for m in modules if m not in available]
     if unknown:
