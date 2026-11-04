@@ -88,9 +88,12 @@ def test_run_scan_isolates_scanner_failures(tmp_path):
 
 
 def test_pending_scanners_never_look_clean(tmp_path):
-    rep = run_scan(tmp_path, RepoShieldConfig(), ["dependencies", "code"])
+    from reposhield.core.scanners.base import PendingScanner
+
+    pending = [PendingScanner("later", VulnerabilityCategory.SAST, 9)]
+    rep = run_scan(tmp_path, RepoShieldConfig(), ["code"], scanners=pending)
     assert rep.summary.scanners_run == []
-    assert set(rep.summary.scanners_failed) == {"osv-scanner", "semgrep"}
+    assert "not implemented" in rep.summary.scanners_failed["later"]
 
 
 def test_unknown_module_rejected():

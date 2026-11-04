@@ -23,6 +23,29 @@ def _find_gitleaks() -> str | None:
     return None
 
 
+def _find_osv() -> str | None:
+    env = os.environ.get("REPOSHIELD_OSV_PATH")
+    if env and Path(env).is_file():
+        return env
+    found = shutil.which("osv-scanner")
+    if found:
+        return found
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        link = Path(local) / "Microsoft" / "WinGet" / "Links" / "osv-scanner.exe"
+        if link.is_file():
+            return str(link)
+    return None
+
+
+@pytest.fixture(scope="session")
+def osv_binary() -> str:
+    path = _find_osv()
+    if path is None:
+        pytest.skip("osv-scanner binary not installed")
+    return path
+
+
 @pytest.fixture(scope="session")
 def gitleaks_binary() -> str:
     path = _find_gitleaks()

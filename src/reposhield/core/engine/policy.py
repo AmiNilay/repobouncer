@@ -11,7 +11,8 @@ def filter_findings(findings: list[Finding], config: RepoShieldConfig) -> list[F
     kept: list[Finding] = []
     approved = set(config.exclusions.ignore_fingerprints)
     for f in findings:
-        if config.is_path_excluded(f.file_path) or config.is_rule_suppressed(f.rule_id):
+        ids = [f.rule_id, *map(str, f.metadata.get("aliases", []))]
+        if config.is_path_excluded(f.file_path) or any(config.is_rule_suppressed(i) for i in ids):
             continue
         if f.finding_id in approved or f.finding_id in seen:
             continue

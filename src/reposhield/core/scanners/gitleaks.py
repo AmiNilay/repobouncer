@@ -10,9 +10,7 @@ Security decisions:
 from __future__ import annotations
 
 import json
-import os
 import re
-import shutil
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -20,6 +18,7 @@ from typing import Any
 from reposhield.core.config.schema import RepoShieldConfig
 from reposhield.core.models import Finding, Severity, VulnerabilityCategory
 from reposhield.core.scanners.base import ScanContext, Scanner, ScannerUnavailableError
+from reposhield.core.scanners.binaries import resolve_binary
 from reposhield.core.security.process import CommandError, run_command
 from reposhield.core.security.redaction import redact_text
 
@@ -172,10 +171,7 @@ class GitleaksScanner(Scanner):
         self._binary = binary
 
     def _resolve_binary(self) -> str | None:
-        candidate = self._binary or os.environ.get(ENV_BINARY)
-        if candidate:
-            return candidate if Path(candidate).is_file() else None
-        return shutil.which("gitleaks")
+        return resolve_binary("gitleaks", ENV_BINARY, self._binary)
 
     def check_available(self) -> None:
         if self._resolve_binary() is None:
