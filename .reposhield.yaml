@@ -1,0 +1,46 @@
+# RepoShield scanning itself (dogfooding). Exclusions here are specific to this repository.
+version: "1"
+project_name: "RepoShield"
+
+exclusions:
+  paths:
+    - ".git/**"
+    - "node_modules/**"
+    - ".venv/**"
+    - ".venv-tools/**"        # isolated Semgrep environment (third-party code)
+    - "__pycache__/**"
+    - "dist/**"
+    - "build/**"
+    - ".pytest_cache/**"
+    - ".ruff_cache/**"
+    - "*.min.js"
+    - "*.min.css"
+
+# Auditable exceptions: the test suite contains SYNTHETIC credentials on purpose (fixtures for the secret
+# scanner, test passwords). None is real. Source code under src/ has no exceptions.
+exceptions:
+  - rule_id: private-key
+    path: "tests/**"
+    reason: "Synthetic RSA key shape used as a scanner test fixture; not a real key"
+    approved_by: project-maintainers
+  - rule_id: db-connection-string-password
+    path: "tests/**"
+    reason: "Fake connection string used to test the custom detection rule"
+    approved_by: project-maintainers
+  - rule_id: hardcoded-password-assignment
+    path: "tests/**"
+    reason: "Fake test passwords for authentication tests and detection-rule tests"
+    approved_by: project-maintainers
+  - rule_id: generic-api-key
+    path: "tests/**"
+    reason: "Synthetic high-entropy strings used as scanner test fixtures"
+    approved_by: project-maintainers
+
+  - rule_id: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+    path: "src/reposhield/commands/server_cmd.py"
+    reason: "Upload URL is user-supplied by design; scheme/host are validated (https or localhost) before the request and the token comes from the environment"
+    approved_by: project-maintainers
+  - rule_id: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
+    path: "src/reposhield/core/git/repo.py"
+    reason: "A Git hook must be executable; it is set owner-only (0o700), the least permission that works"
+    approved_by: project-maintainers

@@ -12,10 +12,10 @@ Regenerate with `python -m tests.benchmark.runner --write docs/BENCHMARKS.md`.
 
 | Module | Detected | Detection rate | False positives | FP rate | Scan time |
 |---|---|---|---|---|---|
-| Secrets (Gitleaks) | 11/11 | 100% | 0/10 | 0% | 0.75s |
-| Dependencies (OSV-Scanner) | 7/7 | 100% | 0/3 | 0% | 11.91s |
-| Static analysis (Semgrep) | 8/13 | 62% | 0/9 | 0% | 6.88s |
-| Configuration (native) | 10/10 | 100% | 0/6 | 0% | 0.09s |
+| Secrets (Gitleaks) | 11/11 | 100% | 0/10 | 0% | 0.95s |
+| Dependencies (OSV-Scanner) | 7/7 | 100% | 0/3 | 0% | 6.31s |
+| Static analysis (Semgrep) | 8/13 | 62% | 0/9 | 0% | 9.72s |
+| Configuration (native) | 10/10 | 100% | 0/6 | 0% | 0.17s |
 
 ## Misses and false positives
 

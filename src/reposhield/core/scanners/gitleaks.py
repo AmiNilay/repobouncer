@@ -105,7 +105,9 @@ def exclusion_regexes(config: RepoShieldConfig, root: Path) -> list[str]:
     for pat in config.exclusions.paths:
         pat = pat.replace("\\", "/")
         if pat.endswith("/**"):
-            regexes.append(base + _glob_to_re(pat[:-3]) + "(/|$)")
+            prefix = pat[:-3]
+            any_depth = "" if "/" in prefix else "(.*/)?"  # bare directory names match at any depth
+            regexes.append(base + any_depth + _glob_to_re(prefix) + "(/|$)")
         elif "/" not in pat:
             regexes.append(base + "(.*/)?" + _glob_to_re(pat) + "$")
         else:

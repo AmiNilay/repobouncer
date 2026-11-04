@@ -163,8 +163,8 @@ def check_workflow(lines: list[str]) -> Iterator[Hit]:
                           "split into an unprivileged build and a privileged follow-up workflow.", True,
                           refs=("https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/",))
     if re.search(r"^\s*permissions:\s*write-all\s*$", text, re.MULTILINE):
-        ln = next(i for i, x in enumerate(lines, 1) if re.match(r"^\s*permissions:\s*write-all", x))
-        yield Hit(ln, "gha-write-all-permissions", Severity.MEDIUM,
+        line_no = next(i for i, x in enumerate(lines, 1) if re.match(r"^\s*permissions:\s*write-all", x))
+        yield Hit(line_no, "gha-write-all-permissions", Severity.MEDIUM,
                   "Workflow grants write-all permissions to GITHUB_TOKEN.",
                   "Declare least-privilege 'permissions:' per job.", True)
     in_run_indent: int | None = None

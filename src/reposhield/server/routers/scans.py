@@ -42,6 +42,15 @@ def _fingerprints(db: Session, scan_id: int) -> set[str]:
     return set(db.scalars(select(FindingRow.fingerprint).where(FindingRow.scan_id == scan_id)))
 
 
+def _fingerprints_for(db: Session, scan_ids: list[int]) -> dict[int, set[str]]:
+    """Fingerprints of many scans in ONE query."""
+    result: dict[int, set[str]] = {sid: set() for sid in scan_ids}
+    if scan_ids:
+        for sid, fp in db.execute(select(FindingRow.scan_id, FindingRow.fingerprint).where(FindingRow.scan_id.in_(scan_ids))):
+            result[sid].add(fp)
+    return result
+
+
 @router.post("/repos/{repo_id}/scans", response_model=ScanSummaryOut, status_code=201)
 def upload_scan(repo_id: int, report: SecurityReport, request: Request, user: User = Depends(current_user),
                 db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> ScanSummaryOut:
@@ -58,12 +67,9 @@ def upload_scan(repo_id: int, report: SecurityReport, request: Request, user: Us
     return _summary(db, scan)
 
 
-_LOOKUP = object()
-
-
-def _summary(db: Session, scan: Scan, previous: object = _LOOKUP) -> ScanSummaryOut:
+def _summary(db: Session, scan: Scan) -> ScanSummaryOut:
     out = ScanSummaryOut.model_validate(scan)
-    prev = _previous(db, scan) if previous is _LOOKUP else previous
+    prev = _previous(db, scan)
     cur = _fingerprints(db, scan.id)
     old = _fingerprints(db, prev.id) if prev else set()
     out.new_findings = len(cur - old)
@@ -77,10 +83,15 @@ def list_scans(repo_id: int, limit: int = Query(30, ge=1, le=100), user: User = 
     repo = owned_repo(repo_id, user, db)
     scans = list(db.scalars(select(Scan).where(Scan.repo_id == repo.id)
                             .order_by(Scan.created_at.desc(), Scan.id.desc()).limit(limit + 1)))
+    fps = _fingerprints_for(db, [sc.id for sc in scans])
     out = []
     for i, scan in enumerate(scans[:limit]):
         prev = scans[i + 1] if i + 1 < len(scans) else None  # we fetched limit+1 rows
-        out.append(_summary(db, scan, prev))
+        item = ScanSummaryOut.model_validate(scan)
+        cur, old = fps.get(scan.id, set()), fps.get(prev.id, set()) if prev else set()
+        item.new_findings = len(cur - old)
+        item.resolved_findings = len(old - cur) if prev else 0
+        out.append(item)
     return out
 
 
@@ -119,6 +130,7 @@ def scan_diff(scan_id: int, user: User = Depends(current_user), db: Session = De
     old_rows = {r.fingerprint: r for r in db.scalars(select(FindingRow).where(FindingRow.scan_id == prev.id))} if prev else {}
     new = [FindingOut.model_validate(r) for k, r in cur_rows.items() if k not in old_rows]
     resolved = [FindingOut.model_validate(r) for k, r in old_rows.items() if k not in cur_rows]
+    change: Literal["none", "improved", "degraded", "first_scan"]
     if prev is None:
         change = "first_scan"
     else:

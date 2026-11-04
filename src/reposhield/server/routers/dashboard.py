@@ -1,7 +1,7 @@
 """Dashboard overview and admin audit endpoints."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from reposhield.server.deps import admin_user, current_user, get_db
 from reposhield.server.models import AuditLog, FindingRow, Repository, Scan, User
-from reposhield.server.routers.repos import latest_scan
+from reposhield.server.routers.repos import latest_scans
 from reposhield.server.schemas import AuditOut, FindingOut
 
 router = APIRouter(prefix="/api/v1", tags=["dashboard"])
@@ -20,8 +20,7 @@ def overview(user: User = Depends(current_user), db: Session = Depends(get_db)) 
     repos = list(db.scalars(select(Repository).where(Repository.owner_id == user.id)))
     repo_ids = [r.id for r in repos]
     total_scans = db.scalar(select(func.count()).select_from(Scan).where(Scan.repo_id.in_(repo_ids))) if repo_ids else 0
-    latest = {r.id: latest_scan(db, r.id) for r in repos}
-    open_scans = [s for s in latest.values() if s]
+    open_scans = list(latest_scans(db, repo_ids).values())
     recent: list[dict] = []
     if open_scans:
         q = (select(FindingRow, Scan.repo_id).join(Scan, Scan.id == FindingRow.scan_id)
@@ -43,21 +42,26 @@ def overview(user: User = Depends(current_user), db: Session = Depends(get_db)) 
 
 
 def _trends(db: Session, repo_ids: list[int], days: int = 30) -> list[dict]:
-    """Daily snapshot: for each day, the latest scan of every repo (carried forward) summed up."""
+    """Daily snapshot: for each day, the latest scan of every repo (carried forward) summed up.
+
+    Loads only scans inside the window plus one baseline scan per repo from before it, not the whole history.
+    """
     if not repo_ids:
         return []
     start = date.today() - timedelta(days=days - 1)
-    scans = list(db.scalars(select(Scan).where(Scan.repo_id.in_(repo_ids)).order_by(Scan.created_at, Scan.id)))
-    state: dict[int, Scan] = {}
+    start_dt = datetime.combine(start, time.min)
+    baseline_ids = (select(func.max(Scan.id)).where(Scan.repo_id.in_(repo_ids), Scan.created_at < start_dt)
+                    .group_by(Scan.repo_id))
+    baseline = list(db.scalars(select(Scan).where(Scan.id.in_(baseline_ids))))
+    window = list(db.scalars(select(Scan).where(Scan.repo_id.in_(repo_ids), Scan.created_at >= start_dt)
+                             .order_by(Scan.created_at, Scan.id)))
+    state: dict[int, Scan] = {s.repo_id: s for s in baseline}
+    current = dict(state)
     by_day: dict[date, dict[int, Scan]] = {}
-    for s in scans:
+    for s in window:
         state[s.repo_id] = s
         by_day[s.created_at.date()] = dict(state)
     out: list[dict] = []
-    current: dict[int, Scan] = {}
-    for d in sorted(by_day):
-        if d < start:
-            current = by_day[d]
     day = start
     while day <= date.today():
         if day in by_day:

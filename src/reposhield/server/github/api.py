@@ -21,6 +21,7 @@ from reposhield.server.settings import Settings
 
 _NAME = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+_BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 API_VERSION = "2022-11-28"
 INSTALLATION_PERMISSIONS = {"contents": "read", "pull_requests": "read", "checks": "write", "metadata": "read"}
 
@@ -144,6 +145,19 @@ class GitHubClient:
         if res.status_code != 200:
             raise GitHubError(f"GitHub returned HTTP {res.status_code} reading {file_path}")
         return res.text[:200_000]
+
+    def get_default_head(self, token: str, full_name: str) -> tuple[str, str]:
+        """(default branch, commit sha at its head)."""
+        owner, repo = split_full_name(full_name)
+        base = f"/repos/{quote(owner)}/{quote(repo)}"
+        branch = self._request("GET", base, bearer=token, ok=(200,)).json().get("default_branch")
+        if not isinstance(branch, str) or not _BRANCH.match(branch):
+            raise GitHubError("unexpected default branch name")
+        sha = self._request("GET", f"{base}/commits/{quote(branch, safe='')}", bearer=token,
+                            accept="application/vnd.github.sha", ok=(200,)).text.strip()
+        if not _SHA.match(sha):
+            raise GitHubError("unexpected commit sha")
+        return branch, sha
 
     # ---- checks -----------------------------------------------------------------------------------
     def create_check_run(self, token: str, full_name: str, head_sha: str, name: str) -> int:

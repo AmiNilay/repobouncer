@@ -96,7 +96,7 @@ def install_pre_commit_hook(root: Path, *, force: bool = False) -> Path:
         if HOOK_MARKER not in existing:
             raise GitError(f"A different pre-commit hook already exists at {hook}. Use --force to replace it.")
     hook.write_text(HOOK_SCRIPT, encoding="utf-8", newline="\n")
-    os.chmod(hook, 0o755)
+    os.chmod(hook, 0o700)  # owner-only: nobody else needs to execute a developer's hook
     return hook
 
 

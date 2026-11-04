@@ -51,6 +51,8 @@ class Settings:
     max_archive_bytes: int = 200 * 1024 * 1024
     max_archive_files: int = 20000
     job_workers: int = 2
+    monitor_interval_hours: int = 0  # 0 = continuous monitoring off
+    retain_scans_per_repo: int = 200  # 0 = keep everything
     dashboard_dir: str = ""  # path to the built dashboard (dashboard/dist); empty = API only
     token_encryption_key: str = field(default="", repr=False)  # used by Phase 11 (provider tokens)
 
@@ -75,6 +77,8 @@ class Settings:
             max_archive_bytes=_int("REPOSHIELD_MAX_ARCHIVE_BYTES", 200 * 1024 * 1024),
             max_archive_files=_int("REPOSHIELD_MAX_ARCHIVE_FILES", 20000),
             job_workers=_int("REPOSHIELD_JOB_WORKERS", 2),
+            monitor_interval_hours=_int("REPOSHIELD_MONITOR_INTERVAL_HOURS", 0),
+            retain_scans_per_repo=_int("REPOSHIELD_RETAIN_SCANS_PER_REPO", 200),
             dashboard_dir=os.environ.get("REPOSHIELD_DASHBOARD_DIR", ""),
             token_encryption_key=os.environ.get("REPOSHIELD_TOKEN_ENCRYPTION_KEY", ""),
         )

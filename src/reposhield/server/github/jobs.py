@@ -138,7 +138,8 @@ def run_github_scan(
     check_id: int | None = None
     try:
         token = client.installation_token(req.installation_id)
-        check_id = client.create_check_run(token, req.full_name, req.head_sha, CHECK_NAME)
+        if req.kind != "monitor":  # no pull request / commit to annotate for scheduled scans
+            check_id = client.create_check_run(token, req.full_name, req.head_sha, CHECK_NAME)
         cfg, note = _policy(client, token, req)
         with tempfile.TemporaryDirectory(prefix="reposhield-gh-") as tmp:
             archive = client.download_tarball(token, req.full_name, req.head_sha, settings.max_archive_bytes)
@@ -152,15 +153,16 @@ def run_github_scan(
         report.target_path = req.full_name  # never expose server paths
         report.commit_hash = req.head_sha
         report.branch = req.branch
-        trigger = "github_pr" if req.kind == "pull_request" else "github_push"
+        trigger = {"pull_request": "github_pr", "push": "github_push"}.get(req.kind, "monitor")
         with session_factory() as db:
             repo = db.get(Repository, repo_id)
             if repo is None:
                 raise RuntimeError("repository was removed while the scan was running")
             scan = ingest_report(db, repo, report, max_findings=settings.max_findings_per_scan,
                                  trigger=trigger, pr_number=req.pr_number)
-        conclusion, title, summary = build_summary(report, scan, settings, note)
-        client.complete_check_run(token, req.full_name, check_id, conclusion=conclusion, title=title, summary=summary)
+        if check_id is not None:
+            conclusion, title, summary = build_summary(report, scan, settings, note)
+            client.complete_check_run(token, req.full_name, check_id, conclusion=conclusion, title=title, summary=summary)
     except (GitHubError, ArchiveError, TooManyFindingsError) as err:
         logger.warning("scan job failed for %s@%s: %s", req.full_name, req.head_sha[:8], err)
         _fail_check(client, token, req, check_id, f"RepoShield could not complete the scan: {err}")

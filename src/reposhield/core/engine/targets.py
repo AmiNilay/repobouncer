@@ -20,7 +20,7 @@ def collect_files(root: Path, config: RepoShieldConfig) -> list[str]:
             d for d in dirnames
             if d not in ALWAYS_SKIP_DIRS
             and not os.path.islink(os.path.join(dirpath, d))
-            and not config.is_path_excluded(f"{rel_dir}/{d}" if rel_dir else d)
+            and not config.is_path_excluded(f"{rel_dir}/{d}" if rel_dir else d, is_dir=True)
         )
         for name in sorted(filenames):
             if os.path.islink(os.path.join(dirpath, name)):

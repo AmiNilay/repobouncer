@@ -1,26 +1,29 @@
 """Semgrep adapter: static application security testing.
 
-Hardening decisions (each verified against the real tool):
-* ``--project-root`` pins the project root to the scan directory (otherwise Semgrep walks up to
-  any parent Git repo, which is both slow and wrong).
-* ``--no-git-ignore`` and ``--x-ignore-semgrepignore-files`` stop a scanned repository's own
-  ``.gitignore`` / ``.semgrepignore`` from hiding code from the scan. Exclusions are configured in
-  ``.reposhield.yaml`` instead (auditable).
-* ``--metrics=off`` and no version check: nothing but rule-pack downloads leaves the machine,
-  and no source code is ever uploaded.
-* Rule packs are limited to registry identifiers (``p/...`` / ``r/...``) so a repository's config
-  cannot point Semgrep at arbitrary URLs or local rule files.
+Design (each point verified against the real tool):
+* Files to analyze are copied into an isolated temporary snapshot (outside any Git repository) and Semgrep
+  scans that. Semgrep's file discovery otherwise depends on the project's Git state: with ``--include`` it
+  silently skipped every nested file in a real Git repository, and it honors a repo's own ``.gitignore`` /
+  ``.semgrepignore`` (which could hide code). A snapshot makes coverage deterministic and tamper-resistant.
+  Exclusions are applied by RepoShield's own matcher before copying.
+* ``--project-root`` pins the root to the snapshot; ``GIT_CEILING_DIRECTORIES`` stops any Git discovery above it.
+* ``--metrics=off`` and no version check: nothing but rule-pack downloads leaves the machine; source is never uploaded.
+* Rule packs are limited to registry identifiers (``p/...`` / ``r/...``) so a repository's config cannot point
+  Semgrep at arbitrary URLs or local rule files.
 """
 from __future__ import annotations
 
 import json
 import re
+import shutil
+import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 from reposhield.core.models import Finding, Severity, VulnerabilityCategory
 from reposhield.core.scanners.base import ScanContext, Scanner, ScannerUnavailableError
 from reposhield.core.scanners.binaries import resolve_binary
+from reposhield.core.security.paths import UnsafePathError, resolve_inside
 from reposhield.core.security.process import CommandError, run_command
 from reposhield.core.security.redaction import redact_text
 
@@ -128,12 +131,42 @@ def parse_semgrep_report(report_text: str, root: Path) -> list[Finding]:
     return findings
 
 
-def exclude_args(patterns: list[str]) -> list[str]:
-    args: list[str] = []
-    for pat in patterns:
-        pat = pat.replace("\\", "/")
-        args += ["--exclude", pat.removesuffix("/**")]
-    return args
+def analyzed_file_count(report_text: str) -> int | None:
+    """Number of files Semgrep reports as analyzed, or None if the report does not say."""
+    try:
+        scanned = json.loads(report_text).get("paths", {}).get("scanned")
+    except (json.JSONDecodeError, AttributeError):
+        return None
+    return len(scanned) if isinstance(scanned, list) else None
+
+
+def coverage_notice(analyzed: int, given: int) -> Finding:
+    """A visible finding when Semgrep analyzed fewer files than it was given: never under-scan silently."""
+    severity = Severity.INFO if analyzed * 2 >= given else Severity.MEDIUM
+    return Finding(
+        scanner_name="semgrep", category=VulnerabilityCategory.SAST, severity=severity, file_path="(repository)",
+        rule_id="semgrep-partial-coverage", confirmed=False,
+        description=(f"Semgrep analyzed {analyzed} of {given} source files; the rest were skipped (no rules for their "
+                     "language in the configured packs, parse failures, or a tooling problem)."),
+        remediation="Make sure scanners.semgrep_rulesets covers every language you use; investigate if the gap is unexpected.",
+    )
+
+
+def _copy_snapshot(root: Path, snap: Path, files: list[str]) -> int:
+    """Copy ``files`` (repo-relative) into ``snap``; skip symlinks, oversized and unreadable files."""
+    copied = 0
+    for rel in files:
+        src = root / rel
+        try:
+            if src.is_symlink() or src.stat().st_size > int(_MAX_BYTES):
+                continue
+            dest = resolve_inside(snap, rel)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+            copied += 1
+        except (OSError, UnsafePathError):
+            continue
+    return copied
 
 
 class SemgrepScanner(Scanner):
@@ -156,26 +189,35 @@ class SemgrepScanner(Scanner):
         if binary is None:
             self.check_available()
         assert binary is not None
-        if not any(f.lower().endswith(SUPPORTED_SUFFIXES) for f in ctx.files):
+        supported = [f for f in ctx.files if f.lower().endswith(SUPPORTED_SUFFIXES)]
+        if not supported:
             return []  # nothing Semgrep can analyze: skip the slow rule download
         rulesets = validate_rulesets(list(ctx.config.scanners.semgrep_rulesets))
         root = ctx.root.resolve()
-        args = [binary, "scan", "--json", "--quiet", "--metrics=off", "--disable-version-check",
-                "--no-git-ignore", "--x-ignore-semgrepignore-files", "--project-root", str(root),
-                "--max-target-bytes", _MAX_BYTES]
-        for rs in rulesets:
-            args += ["--config", rs]
-        for suffix in SUPPORTED_SUFFIXES:
-            args += ["--include", f"*{suffix}"]
-        args += exclude_args(ctx.config.exclusions.paths)
-        args.append(".")
         env = {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "SEMGREP_SEND_METRICS": "off",
                "SEMGREP_ENABLE_VERSION_CHECK": "0"}
-        try:
-            proc = run_command(args, cwd=root, timeout=ctx.timeout, env=env)
-        except CommandError as err:
-            raise RuntimeError(str(err)) from err
+        with tempfile.TemporaryDirectory(prefix="reposhield-sg-") as tmp:
+            snap = Path(tmp).resolve()
+            copied = _copy_snapshot(root, snap, supported)
+            if copied == 0:
+                return []
+            args = [binary, "scan", "--json", "--quiet", "--metrics=off", "--disable-version-check",
+                    "--no-git-ignore", "--x-ignore-semgrepignore-files", "--project-root", str(snap),
+                    "--max-target-bytes", _MAX_BYTES]
+            for rs in rulesets:
+                args += ["--config", rs]
+            args.append(".")
+            env["GIT_CEILING_DIRECTORIES"] = str(snap.parent)
+            try:
+                proc = run_command(args, cwd=snap, timeout=ctx.timeout, env=env)
+            except CommandError as err:
+                raise RuntimeError(str(err)) from err
         if proc.returncode != 0:
             detail = redact_text(proc.stderr.decode("utf-8", "replace").strip())[-500:]
             raise RuntimeError(f"semgrep failed (exit {proc.returncode}): {detail}")
-        return parse_semgrep_report(proc.stdout.decode("utf-8", "replace"), root)
+        text = proc.stdout.decode("utf-8", "replace")
+        findings = parse_semgrep_report(text, root)  # evidence is read from the real tree
+        analyzed = analyzed_file_count(text)
+        if analyzed is not None and analyzed < copied:
+            findings.append(coverage_notice(analyzed, copied))
+        return findings

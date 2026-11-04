@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -20,6 +21,7 @@ from reposhield.server.audit import RedactingFilter
 from reposhield.server.db import Base, make_engine, make_session_factory
 from reposhield.server.github.api import GitHubClient
 from reposhield.server.github.jobs import JobRunner, ThreadJobRunner, default_scanner_factory
+from reposhield.server.monitor import Monitor
 from reposhield.server.routers import auth, dashboard, repos, scans
 from reposhield.server.routers import github as github_router
 from reposhield.server.security import RateLimiter
@@ -132,7 +134,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        app.state.monitor.start()  # no-op unless REPOSHIELD_MONITOR_INTERVAL_HOURS > 0
         yield
+        app.state.monitor.stop()
         app.state.github_client.close()
         if hasattr(app.state.job_runner, "shutdown"):
             app.state.job_runner.shutdown()
@@ -152,6 +156,8 @@ def create_app(
     app.state.github_client = GitHubClient(settings, transport=github_transport)  # type: ignore[arg-type]
     app.state.job_runner = job_runner or ThreadJobRunner(settings.job_workers)
     app.state.scanner_factory = scanner_factory or default_scanner_factory
+    app.state.monitor = Monitor(session_factory, settings, app.state.github_client, app.state.scanner_factory,
+                                app.state.job_runner)
 
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
@@ -174,7 +180,7 @@ def create_app(
                 response = JSONResponse({"error": "internal_error", "request_id": request_id}, status_code=500)
         for k, v in SECURITY_HEADERS.items():
             response.headers.setdefault(k, v)
-        if not request.url.path.startswith(("/api", "/healthz")):
+        if not request.url.path.startswith(("/api", "/healthz", "/readyz")):
             response.headers["Content-Security-Policy"] = DASHBOARD_CSP
             if request.url.path.startswith("/assets/"):
                 response.headers["Cache-Control"] = "public, max-age=31536000, immutable"  # hashed filenames
@@ -193,6 +199,17 @@ def create_app(
     async def http_error(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
         return JSONResponse({"error": exc.detail if isinstance(exc.detail, str) else "error"},
                             status_code=exc.status_code, headers=getattr(exc, "headers", None))
+
+    @app.get("/readyz", include_in_schema=False)
+    def readyz() -> JSONResponse:
+        """Readiness: the database answers. Never exposes error details."""
+        try:
+            with session_factory() as db:
+                db.execute(text("SELECT 1"))
+        except Exception:
+            logger.exception("readiness check failed")
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+        return JSONResponse({"status": "ready"})
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:

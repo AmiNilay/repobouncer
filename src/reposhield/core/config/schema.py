@@ -38,6 +38,11 @@ class ExclusionsConfig(BaseModel):
             "__pycache__/**",
             "dist/**",
             "build/**",
+            ".tox/**",
+            ".mypy_cache/**",
+            ".pytest_cache/**",
+            ".ruff_cache/**",
+            "site-packages/**",
             "*.min.js",
             "*.min.css",
             "test_fixtures/**",
@@ -108,11 +113,14 @@ class RepoShieldConfig(BaseModel):
     scanners: ScannerConfig = Field(default_factory=ScannerConfig)
     exceptions: list[ExceptionEntry] = Field(default_factory=list)
 
-    def is_path_excluded(self, file_path: str) -> bool:
-        """Return True if a repo-relative path matches an exclusion pattern.
+    def is_path_excluded(self, file_path: str, is_dir: bool = False) -> bool:
+        """Return True if a repo-relative path matches an exclusion pattern (gitignore-like semantics).
 
-        Supports ``dir/**`` (directory subtree), bare globs like ``*.min.js``
-        (matched against the file name at any depth) and path globs.
+        * ``name/**`` with a bare directory name excludes that directory at ANY depth
+          (``node_modules/**`` also excludes ``web/node_modules/x.js``);
+        * ``a/b/**`` (contains a slash) is anchored at the repository root;
+        * bare globs such as ``*.min.js`` match the file name at any depth;
+        * other patterns are matched as path globs.
         """
         import fnmatch
         import posixpath
@@ -120,12 +128,17 @@ class RepoShieldConfig(BaseModel):
         path = file_path.replace("\\", "/")
         while path.startswith("./"):
             path = path[2:]
+        parts = [p for p in path.split("/") if p]
+        dir_parts = parts if is_dir else parts[:-1]
         basename = posixpath.basename(path)
         for raw in self.exclusions.paths:
             pat = raw.replace("\\", "/")
             if pat.endswith("/**"):
                 prefix = pat[:-3]
-                if path == prefix or path.startswith(prefix + "/"):
+                if "/" not in prefix:
+                    if any(fnmatch.fnmatch(part, prefix) for part in dir_parts):
+                        return True
+                elif path == prefix or path.startswith(prefix + "/"):
                     return True
             if fnmatch.fnmatch(path, pat):
                 return True

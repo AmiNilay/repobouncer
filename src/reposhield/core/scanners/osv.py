@@ -102,7 +102,8 @@ def affected_info(vuln: dict[str, Any], name: str, ecosystem: str) -> tuple[list
 def _summary(vuln: dict[str, Any]) -> str:
     text = str(vuln.get("summary") or "").strip()
     if not text:
-        text = str(vuln.get("details") or "").strip().splitlines()[0:1] and str(vuln["details"]).strip().splitlines()[0]
+        first_lines = str(vuln.get("details") or "").strip().splitlines()
+        text = first_lines[0] if first_lines else ""
     return (text or "No description provided by the advisory.")[:240]
 
 

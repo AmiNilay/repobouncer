@@ -7,7 +7,8 @@ from reposhield.core.models import Severity
 from reposhield.core.scanners.base import ScannerUnavailableError
 from reposhield.core.scanners.semgrep import (
     SemgrepScanner,
-    exclude_args,
+    analyzed_file_count,
+    coverage_notice,
     map_severity,
     parse_semgrep_report,
     validate_rulesets,
@@ -74,12 +75,18 @@ def test_valid_rulesets_and_empty():
         validate_rulesets([])
 
 
-def test_exclude_args():
-    assert exclude_args(["node_modules/**", "*.min.js"]) == ["--exclude", "node_modules", "--exclude", "*.min.js"]
-
-
 def test_missing_binary(monkeypatch):
     monkeypatch.delenv("REPOSHIELD_SEMGREP_PATH", raising=False)
     monkeypatch.setattr("shutil.which", lambda _: None)
     with pytest.raises(ScannerUnavailableError):
         SemgrepScanner().check_available()
+
+
+def test_analyzed_file_count_and_coverage_notice():
+    assert analyzed_file_count(json.dumps({"paths": {"scanned": ["a.py", "b.py"]}})) == 2
+    assert analyzed_file_count("not json") is None
+    assert analyzed_file_count(json.dumps({"results": []})) is None
+    low = coverage_notice(1, 109)
+    assert low.rule_id == "semgrep-partial-coverage" and low.severity is Severity.MEDIUM and not low.confirmed
+    assert "1 of 109" in low.description
+    assert coverage_notice(80, 100).severity is Severity.INFO

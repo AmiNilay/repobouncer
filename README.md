@@ -81,6 +81,15 @@ strict input validation (validation errors never echo submitted values); securit
 request id; every query is scoped to the owner (foreign resources return 404); an admin-only audit log that never records
 secrets; uploaded evidence is re-redacted server-side. The API does not clone or execute repositories.
 
+## Operations
+* `REPOSHIELD_MONITOR_INTERVAL_HOURS=24` re-scans the default branch of every GitHub-linked repository on a schedule, so a
+  newly published advisory shows up as a *new* finding without any code change (no check runs are created for these).
+* `REPOSHIELD_RETAIN_SCANS_PER_REPO=200` keeps the newest N scans per repository (0 = keep all); webhook delivery ids expire
+  after 7 days. Both run during the monitor sweep.
+* `GET /healthz` (liveness) and `GET /readyz` (readiness: database reachable; reveals no internals).
+* List endpoints use a constant number of queries regardless of data size (guarded by tests); migrations are checked
+  against the models for drift. Rate limiting is in-process: use a shared store if you run several workers.
+
 ## GitHub integration
 Signed webhooks -> isolated snapshot scan -> "RepoShield" check run on the commit (details, setup, security model and the
 GitLab/Bitbucket plan in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)). Implemented and tested against a mocked GitHub
