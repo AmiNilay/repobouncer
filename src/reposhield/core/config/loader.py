@@ -49,6 +49,17 @@ def load_config(config_path: Path | None = None) -> RepoShieldConfig:
         raise ValueError(f"Failed to parse RepoShield configuration at '{target_path}': {err}") from err
 
 
+def load_config_from_text(text: str) -> RepoShieldConfig:
+    """Parse configuration from a YAML string (used for policy fetched from a trusted Git ref)."""
+    try:
+        data = yaml.safe_load(text)
+        if not isinstance(data, dict):
+            return RepoShieldConfig()
+        return RepoShieldConfig.model_validate(data)
+    except (yaml.YAMLError, ValidationError) as err:
+        raise ValueError(f"Invalid RepoShield configuration: {err}") from err
+
+
 def generate_default_config_yaml() -> str:
     """Return an annotated, production-ready .reposhield.yaml template."""
     return """# ====================================================================

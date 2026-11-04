@@ -81,6 +81,11 @@ strict input validation (validation errors never echo submitted values); securit
 request id; every query is scoped to the owner (foreign resources return 404); an admin-only audit log that never records
 secrets; uploaded evidence is re-redacted server-side. The API does not clone or execute repositories.
 
+## GitHub integration
+Signed webhooks -> isolated snapshot scan -> "RepoShield" check run on the commit (details, setup, security model and the
+GitLab/Bitbucket plan in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)). Implemented and tested against a mocked GitHub
+API only; **not yet verified against live GitHub**.
+
 ## Dashboard (optional)
 React + TypeScript + Vite + Tailwind in `dashboard/` (overview with totals and 30-day trends, repositories, scan history with
 new/resolved findings, scan details with filters; light/dark theme). The session token is kept in `sessionStorage` only.

@@ -55,6 +55,7 @@ class Repository(Base):
     url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     provider: Mapped[str] = mapped_column(String(20), default="local")  # local|github|gitlab|bitbucket
     default_branch: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    github_installation_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     scans: Mapped[list[Scan]] = relationship(back_populates="repository", cascade="all, delete-orphan")
 
@@ -65,6 +66,8 @@ class Scan(Base):
     repo_id: Mapped[int] = mapped_column(ForeignKey("repositories.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     client_scan_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    trigger: Mapped[str] = mapped_column(String(20), default="upload")  # upload|github_pr|github_push|monitor
+    pr_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     commit_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     branch: Mapped[str | None] = mapped_column(String(200), nullable=True)
     staged_only: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -112,3 +115,22 @@ class AuditLog(Base):
     target: Mapped[str] = mapped_column(String(200), default="")
     ip: Mapped[str] = mapped_column(String(64), default="")
     detail: Mapped[str] = mapped_column(String(600), default="")
+
+
+class GithubInstallation(Base):
+    """A GitHub App installation vetted by an administrator. Only its owner may link repositories to it."""
+    __tablename__ = "github_installations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    installation_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)
+    account_login: Mapped[str] = mapped_column(String(100))
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WebhookDelivery(Base):
+    """Delivery ids already processed (replay/duplicate protection)."""
+    __tablename__ = "webhook_deliveries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    delivery_id: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    event: Mapped[str] = mapped_column(String(40))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

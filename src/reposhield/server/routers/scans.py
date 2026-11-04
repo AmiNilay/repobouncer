@@ -8,9 +8,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from reposhield.core.models import SecurityReport
-from reposhield.core.security.redaction import redact_text
 from reposhield.server.audit import write_audit
 from reposhield.server.deps import current_user, get_db, get_settings, owned_repo
+from reposhield.server.ingest import TooManyFindingsError, ingest_report
 from reposhield.server.models import FindingRow, Repository, Scan, User
 from reposhield.server.schemas import FindingOut, ScanDetailOut, ScanDiffOut, ScanSummaryOut
 from reposhield.server.settings import Settings
@@ -18,10 +18,6 @@ from reposhield.server.settings import Settings
 router = APIRouter(prefix="/api/v1", tags=["scans"])
 
 _SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
-
-
-def _clip(text: str, n: int) -> str:
-    return text[:n]
 
 
 def owned_scan(scan_id: int, user: User, db: Session) -> Scan:
@@ -54,35 +50,11 @@ def upload_scan(repo_id: int, report: SecurityReport, request: Request, user: Us
     if not allowed:
         raise HTTPException(429, "Too many uploads", headers={"Retry-After": str(retry)})
     repo = owned_repo(repo_id, user, db)
-    if len(report.findings) > settings.max_findings_per_scan:
-        raise HTTPException(413, f"Too many findings (max {settings.max_findings_per_scan})")
-
-    # Never trust client-supplied aggregates; recompute from the findings. Re-redact as defense in depth.
-    counts = dict.fromkeys(_SEVERITIES, 0)
-    rows: list[FindingRow] = []
-    for f in report.findings:
-        counts[f.severity.value] += 1
-        rows.append(FindingRow(
-            fingerprint=_clip(f.finding_id, 40), scanner=_clip(f.scanner_name, 50), category=f.category.value,
-            severity=f.severity.value, file_path=_clip(f.file_path, 1000), line_number=f.line_number,
-            rule_id=_clip(f.rule_id, 300), description=_clip(redact_text(f.description), 2000),
-            evidence=_clip(redact_text(f.evidence), 500), remediation=_clip(f.remediation, 2000),
-            reference_links=[u for u in f.reference_links if u.startswith("https://")][:10],
-            confirmed=f.confirmed,
-        ))
-    s = report.summary
-    scan = Scan(
-        repo_id=repo.id, client_scan_id=_clip(report.scan_id, 64), commit_hash=_clip(report.commit_hash or "", 64) or None,
-        branch=_clip(report.branch or "", 200) or None, staged_only=report.staged_only,
-        policy_passed=report.policy_passed, scanners_run=list(s.scanners_run)[:20],
-        scanners_failed={k[:50]: redact_text(v)[:300] for k, v in list(s.scanners_failed.items())[:20]},
-        duration_seconds=s.duration_seconds, files_scanned=s.files_scanned, total_findings=len(rows),
-        critical_count=counts["CRITICAL"], high_count=counts["HIGH"], medium_count=counts["MEDIUM"],
-        low_count=counts["LOW"], info_count=counts["INFO"], findings=rows,
-    )
-    db.add(scan)
-    db.commit()
-    write_audit(db, request, user.id, "scan_uploaded", f"scan:{scan.id}", f"repo:{repo.id} findings={len(rows)}")
+    try:
+        scan = ingest_report(db, repo, report, max_findings=settings.max_findings_per_scan)
+    except TooManyFindingsError as err:
+        raise HTTPException(413, str(err)) from err
+    write_audit(db, request, user.id, "scan_uploaded", f"scan:{scan.id}", f"repo:{repo.id} findings={scan.total_findings}")
     return _summary(db, scan)
 
 

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import logging
 import uuid
-from pathlib import Path
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -18,7 +18,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from reposhield import __version__
 from reposhield.server.audit import RedactingFilter
 from reposhield.server.db import Base, make_engine, make_session_factory
+from reposhield.server.github.api import GitHubClient
+from reposhield.server.github.jobs import JobRunner, ThreadJobRunner, default_scanner_factory
 from reposhield.server.routers import auth, dashboard, repos, scans
+from reposhield.server.routers import github as github_router
 from reposhield.server.security import RateLimiter
 from reposhield.server.settings import Settings
 
@@ -115,6 +118,9 @@ def create_app(
     *,
     create_tables: bool = True,
     enable_docs: bool = False,
+    github_transport: object | None = None,
+    job_runner: JobRunner | None = None,
+    scanner_factory: object | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     engine = None
@@ -127,6 +133,9 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         yield
+        app.state.github_client.close()
+        if hasattr(app.state.job_runner, "shutdown"):
+            app.state.job_runner.shutdown()
         if engine is not None:
             engine.dispose()
 
@@ -140,6 +149,9 @@ def create_app(
     app.state.login_ip_limiter = RateLimiter(settings.login_attempts_per_minute * 5)
     app.state.upload_limiter = RateLimiter(settings.uploads_per_minute)
     app.state.global_limiter = RateLimiter(settings.requests_per_minute)
+    app.state.github_client = GitHubClient(settings, transport=github_transport)  # type: ignore[arg-type]
+    app.state.job_runner = job_runner or ThreadJobRunner(settings.job_workers)
+    app.state.scanner_factory = scanner_factory or default_scanner_factory
 
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
@@ -186,7 +198,7 @@ def create_app(
     def healthz() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
 
-    for module in (auth, repos, scans, dashboard):
+    for module in (auth, repos, scans, dashboard, github_router):
         app.include_router(module.router)
     if settings.dashboard_dir:
         _mount_dashboard(app, Path(settings.dashboard_dir))

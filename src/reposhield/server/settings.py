@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 def _bool(name: str, default: bool) -> bool:
@@ -17,6 +18,19 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _read_secret(value_var: str, path_var: str) -> str:
+    """A secret from an env var, or from a file whose path is in another env var (e.g. a mounted secret)."""
+    if os.environ.get(value_var):
+        return os.environ[value_var].replace("\\n", "\n")
+    path = os.environ.get(path_var)
+    if path:
+        try:
+            return Path(path).read_text(encoding="utf-8")
+        except OSError:
+            return ""
+    return ""
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str = "sqlite:///./reposhield.db"
@@ -29,6 +43,14 @@ class Settings:
     login_attempts_per_minute: int = 5
     requests_per_minute: int = 300
     uploads_per_minute: int = 30
+    github_app_id: str = ""
+    github_private_key: str = field(default="", repr=False)  # PEM; keep in a secret store, never in the DB
+    github_webhook_secret: str = field(default="", repr=False)
+    github_api_url: str = "https://api.github.com"
+    public_base_url: str = ""  # used for links in check runs, e.g. https://reposhield.example.com
+    max_archive_bytes: int = 200 * 1024 * 1024
+    max_archive_files: int = 20000
+    job_workers: int = 2
     dashboard_dir: str = ""  # path to the built dashboard (dashboard/dist); empty = API only
     token_encryption_key: str = field(default="", repr=False)  # used by Phase 11 (provider tokens)
 
@@ -45,6 +67,14 @@ class Settings:
             login_attempts_per_minute=_int("REPOSHIELD_LOGIN_ATTEMPTS_PER_MINUTE", 5),
             requests_per_minute=_int("REPOSHIELD_REQUESTS_PER_MINUTE", 300),
             uploads_per_minute=_int("REPOSHIELD_UPLOADS_PER_MINUTE", 30),
+            github_app_id=os.environ.get("REPOSHIELD_GITHUB_APP_ID", ""),
+            github_private_key=_read_secret("REPOSHIELD_GITHUB_PRIVATE_KEY", "REPOSHIELD_GITHUB_PRIVATE_KEY_PATH"),
+            github_webhook_secret=os.environ.get("REPOSHIELD_GITHUB_WEBHOOK_SECRET", ""),
+            github_api_url=os.environ.get("REPOSHIELD_GITHUB_API_URL", "https://api.github.com").rstrip("/"),
+            public_base_url=os.environ.get("REPOSHIELD_PUBLIC_BASE_URL", "").rstrip("/"),
+            max_archive_bytes=_int("REPOSHIELD_MAX_ARCHIVE_BYTES", 200 * 1024 * 1024),
+            max_archive_files=_int("REPOSHIELD_MAX_ARCHIVE_FILES", 20000),
+            job_workers=_int("REPOSHIELD_JOB_WORKERS", 2),
             dashboard_dir=os.environ.get("REPOSHIELD_DASHBOARD_DIR", ""),
             token_encryption_key=os.environ.get("REPOSHIELD_TOKEN_ENCRYPTION_KEY", ""),
         )
