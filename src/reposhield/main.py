@@ -4,7 +4,7 @@ from __future__ import annotations
 import typer
 
 from reposhield import __version__
-from reposhield.commands.hooks_cmd import install_hooks
+from reposhield.commands.hooks_cmd import install_hooks, uninstall_hooks
 from reposhield.commands.init_cmd import init
 from reposhield.commands.report_cmd import report
 from reposhield.commands.scan_cmd import scan
@@ -37,3 +37,4 @@ app.command("init")(init)
 app.command("scan")(scan)
 app.command("report")(report)
 app.command("install-hooks")(install_hooks)
+app.command("uninstall-hooks")(uninstall_hooks)

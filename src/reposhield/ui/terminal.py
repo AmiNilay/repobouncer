@@ -49,6 +49,16 @@ def render_report(console: Console, report: SecurityReport) -> None:
     table.add_row("Duration", f"{s.duration_seconds:.2f}s")
     console.print(table)
 
+    if report.exceptions_applied:
+        console.print(f"[cyan]{len(report.exceptions_applied)} finding(s) suppressed by approved exceptions:[/]")
+        for e in report.exceptions_applied:
+            console.print(
+                f"  - {escape(e['finding_id'])} {escape(e['rule_id'])} in {escape(e['file'])}: "
+                f"{escape(e['reason'])} (approved by {escape(e['approved_by'])}, expires {escape(e['expires'])})"
+            )
+    for warning in report.exception_warnings:
+        console.print(f"[yellow]WARNING[/] {escape(warning)}")
+
     for name, reason in s.scanners_failed.items():
         console.print(f"[yellow]SKIPPED[/] {escape(name)}: {escape(reason)}")
     if s.scanners_failed:

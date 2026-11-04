@@ -6,7 +6,12 @@ from pathlib import Path
 import typer
 
 from reposhield.commands.common import console, fail
-from reposhield.core.git.repo import GitError, find_repo_root, install_pre_commit_hook
+from reposhield.core.git.repo import (
+    GitError,
+    find_repo_root,
+    install_pre_commit_hook,
+    uninstall_pre_commit_hook,
+)
 
 
 def install_hooks(
@@ -24,3 +29,17 @@ def install_hooks(
         "[yellow]Note:[/] hooks can be bypassed (`git commit --no-verify`). "
         "Add a server-side CI check for stronger enforcement."
     )
+
+
+def uninstall_hooks(
+    path: Path = typer.Argument(Path("."), help="Any directory inside the Git repository."),
+) -> None:
+    """Remove the RepoShield pre-commit hook (only if RepoShield installed it)."""
+    try:
+        removed = uninstall_pre_commit_hook(find_repo_root(path.resolve()))
+    except GitError as err:
+        raise fail(str(err)) from err
+    if removed:
+        console.print("[green]Removed[/] the RepoShield pre-commit hook.")
+    else:
+        console.print("No pre-commit hook installed.")

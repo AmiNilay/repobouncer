@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from reposhield.core.config.schema import RepoShieldConfig
-from reposhield.core.engine.policy import evaluate_policy, filter_findings
+from reposhield.core.engine.policy import apply_exceptions, evaluate_policy, filter_findings
 from reposhield.core.engine.targets import collect_files
 from reposhield.core.git import repo as gitrepo
 from reposhield.core.models import Finding, ScanSummary, SecurityReport
@@ -65,7 +65,7 @@ def run_scan(
         files = collect_files(root, config)
         raw, ran, failed = _execute(selected, root, files, config)
 
-    findings = filter_findings(raw, config)
+    findings, audit, exception_warnings = apply_exceptions(filter_findings(raw, config), config)
     findings.sort(key=lambda f: (-f.severity.level, f.file_path, f.line_number or 0))
     passed, reasons = evaluate_policy(findings, config)
     return SecurityReport(
@@ -83,4 +83,6 @@ def run_scan(
         ),
         policy_passed=passed,
         policy_failure_reasons=reasons,
+        exceptions_applied=audit,
+        exception_warnings=exception_warnings,
     )

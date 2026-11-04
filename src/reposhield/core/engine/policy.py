@@ -1,7 +1,10 @@
 """Policy evaluation: decides whether a scan passes."""
 from __future__ import annotations
 
-from reposhield.core.config.schema import RepoShieldConfig
+import fnmatch
+from datetime import date
+
+from reposhield.core.config.schema import ExceptionEntry, RepoShieldConfig
 from reposhield.core.models import Finding, Severity, VulnerabilityCategory
 
 
@@ -44,3 +47,43 @@ def evaluate_policy(findings: list[Finding], config: RepoShieldConfig) -> tuple[
         if n:
             reasons.append(f"{n} confirmed critical SAST finding(s) (block_on_critical_sast)")
     return (not reasons), reasons
+
+
+def _matches(entry: ExceptionEntry, f: Finding) -> bool:
+    if entry.finding_id:
+        return entry.finding_id == f.finding_id
+    ids = {f.rule_id, *map(str, f.metadata.get("aliases", []))}
+    if entry.rule_id not in ids:
+        return False
+    return not entry.path or fnmatch.fnmatch(f.file_path, entry.path)
+
+
+def apply_exceptions(
+    findings: list[Finding], config: RepoShieldConfig, today: date | None = None
+) -> tuple[list[Finding], list[dict[str, str]], list[str]]:
+    """Apply auditable exceptions. Returns (remaining findings, audit records, warnings).
+
+    Expired exceptions never apply; they are reported so they get renewed or removed.
+    """
+    today = today or date.today()
+    warnings: list[str] = []
+    active: list[ExceptionEntry] = []
+    for e in config.exceptions:
+        label = e.finding_id or e.rule_id
+        if e.expires and e.expires < today:
+            warnings.append(f"Exception for {label} expired on {e.expires.isoformat()} (approved by {e.approved_by}).")
+        else:
+            active.append(e)
+    remaining: list[Finding] = []
+    audit: list[dict[str, str]] = []
+    for f in findings:
+        entry = next((e for e in active if _matches(e, f)), None)
+        if entry is None:
+            remaining.append(f)
+            continue
+        audit.append({
+            "finding_id": f.finding_id, "rule_id": f.rule_id, "file": f.file_path,
+            "severity": f.severity.value, "reason": entry.reason, "approved_by": entry.approved_by,
+            "expires": entry.expires.isoformat() if entry.expires else "never",
+        })
+    return remaining, audit, warnings

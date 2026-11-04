@@ -98,3 +98,17 @@ def install_pre_commit_hook(root: Path, *, force: bool = False) -> Path:
     hook.write_text(HOOK_SCRIPT, encoding="utf-8", newline="\n")
     os.chmod(hook, 0o755)
     return hook
+
+
+def uninstall_pre_commit_hook(root: Path) -> bool:
+    """Remove the RepoShield hook. Returns False if none exists; refuses to delete a foreign hook."""
+    hooks_dir = Path(_git(root, "rev-parse", "--git-path", "hooks").decode().strip())
+    if not hooks_dir.is_absolute():
+        hooks_dir = root / hooks_dir
+    hook = hooks_dir / "pre-commit"
+    if not hook.exists():
+        return False
+    if HOOK_MARKER not in hook.read_text(encoding="utf-8", errors="replace"):
+        raise GitError(f"{hook} was not installed by RepoShield; not removing it.")
+    hook.unlink()
+    return True

@@ -87,6 +87,10 @@ class SecurityReport(BaseModel):
     summary: ScanSummary = Field(default_factory=ScanSummary)
     policy_passed: bool = True
     policy_failure_reasons: list[str] = Field(default_factory=list)
+    exceptions_applied: list[dict[str, Any]] = Field(
+        default_factory=list, description="Audit trail of findings suppressed by approved exceptions."
+    )
+    exception_warnings: list[str] = Field(default_factory=list)
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )

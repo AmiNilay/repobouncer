@@ -1,0 +1,13 @@
+# For users of the pre-commit framework (https://pre-commit.com):
+#   repos:
+#     - repo: <url of this repository>
+#       rev: v0.1.0
+#       hooks:
+#         - id: reposhield
+- id: reposhield
+  name: RepoShield security scan
+  description: Scan staged files for secrets, vulnerable dependencies, insecure code and risky configuration.
+  entry: reposhield scan --staged
+  language: python
+  pass_filenames: false
+  always_run: true

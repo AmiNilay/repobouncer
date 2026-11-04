@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from datetime import date
+
+from pydantic import BaseModel, Field, model_validator
 
 from reposhield.core.models.severity import Severity
 
@@ -53,6 +55,22 @@ class ExclusionsConfig(BaseModel):
     )
 
 
+class ExceptionEntry(BaseModel):
+    """An auditable exception. Requires a reason and approver; may expire."""
+    finding_id: str | None = Field(default=None, description="Exact finding fingerprint (RS-XXXXXXXXXXXX).")
+    rule_id: str | None = Field(default=None, description="Rule id, CVE/GHSA id or alias.")
+    path: str | None = Field(default=None, description="Optional glob limiting where a rule exception applies.")
+    reason: str = Field(min_length=10, description="Why this is acceptable (mandatory).")
+    approved_by: str = Field(min_length=2, description="Who approved the exception (mandatory).")
+    expires: date | None = Field(default=None, description="Date after which the exception stops applying.")
+
+    @model_validator(mode="after")
+    def _needs_target(self) -> ExceptionEntry:
+        if not self.finding_id and not self.rule_id:
+            raise ValueError("an exception needs 'finding_id' or 'rule_id'")
+        return self
+
+
 class ScannerConfig(BaseModel):
     """Toggles and options for individual scanner engines."""
     enable_secrets: bool = Field(
@@ -88,6 +106,7 @@ class RepoShieldConfig(BaseModel):
     policy: PolicyConfig = Field(default_factory=PolicyConfig)
     exclusions: ExclusionsConfig = Field(default_factory=ExclusionsConfig)
     scanners: ScannerConfig = Field(default_factory=ScannerConfig)
+    exceptions: list[ExceptionEntry] = Field(default_factory=list)
 
     def is_path_excluded(self, file_path: str) -> bool:
         """Return True if a repo-relative path matches an exclusion pattern.

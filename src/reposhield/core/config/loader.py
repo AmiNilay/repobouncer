@@ -98,6 +98,18 @@ exclusions:
   # Specific finding fingerprints approved by security exceptions
   ignore_fingerprints: []
 
+# Auditable exceptions: every entry needs a reason and an approver; expired ones stop applying.
+# Match a single finding by its fingerprint, or a rule (CVE/GHSA/rule id) optionally limited to a path glob.
+exceptions: []
+  # - finding_id: RS-1A2B3C4D5E6F
+  #   reason: "Test credential for the local mock server, rotated monthly"
+  #   approved_by: "security-team"
+  #   expires: 2027-03-31
+  # - rule_id: CVE-2023-0001
+  #   path: "legacy/requirements.txt"
+  #   reason: "Not reachable: package used only in build tooling"
+  #   approved_by: "jane.doe"
+
 # Scanner Modules
 scanners:
   enable_secrets: true         # Gitleaks & high-entropy secret detection

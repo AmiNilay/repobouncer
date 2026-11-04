@@ -1,0 +1,9 @@
+reposhield:
+  image: python:3.12
+  script:
+    - pip install reposhield semgrep
+    # install gitleaks and osv-scanner from official releases (pin versions, verify checksums)
+    - reposhield scan --format json --output reposhield-report.json
+  artifacts:
+    when: always
+    paths: [reposhield-report.json]

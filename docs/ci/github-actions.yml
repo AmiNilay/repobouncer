@@ -1,0 +1,28 @@
+# Server-side enforcement: Git hooks can be bypassed (git commit --no-verify); a required CI check cannot be
+# skipped from a developer machine. Make this job a required status check on protected branches.
+name: reposhield
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4   # pin to a full commit SHA in your repository
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          pip install reposhield semgrep
+          # Install gitleaks and osv-scanner from their official release pages (pin versions, verify checksums)
+      - name: Scan
+        run: reposhield scan --format json --output reposhield-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reposhield-report
+          path: reposhield-report.json
