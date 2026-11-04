@@ -29,6 +29,7 @@ class Settings:
     login_attempts_per_minute: int = 5
     requests_per_minute: int = 300
     uploads_per_minute: int = 30
+    dashboard_dir: str = ""  # path to the built dashboard (dashboard/dist); empty = API only
     token_encryption_key: str = field(default="", repr=False)  # used by Phase 11 (provider tokens)
 
     @classmethod
@@ -44,5 +45,6 @@ class Settings:
             login_attempts_per_minute=_int("REPOSHIELD_LOGIN_ATTEMPTS_PER_MINUTE", 5),
             requests_per_minute=_int("REPOSHIELD_REQUESTS_PER_MINUTE", 300),
             uploads_per_minute=_int("REPOSHIELD_UPLOADS_PER_MINUTE", 30),
+            dashboard_dir=os.environ.get("REPOSHIELD_DASHBOARD_DIR", ""),
             token_encryption_key=os.environ.get("REPOSHIELD_TOKEN_ENCRYPTION_KEY", ""),
         )

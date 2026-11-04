@@ -81,6 +81,17 @@ strict input validation (validation errors never echo submitted values); securit
 request id; every query is scoped to the owner (foreign resources return 404); an admin-only audit log that never records
 secrets; uploaded evidence is re-redacted server-side. The API does not clone or execute repositories.
 
+## Dashboard (optional)
+React + TypeScript + Vite + Tailwind in `dashboard/` (overview with totals and 30-day trends, repositories, scan history with
+new/resolved findings, scan details with filters; light/dark theme). The session token is kept in `sessionStorage` only.
+```
+cd dashboard && npm ci && npm run build          # typecheck + production build -> dashboard/dist
+REPOSHIELD_DASHBOARD_DIR=dashboard/dist reposhield serve   # one process serves the SPA and the API
+npm run dev                                      # development (proxies /api to 127.0.0.1:8000)
+npm test                                         # Vitest + Testing Library
+```
+The SPA is served with a strict CSP (`script-src 'self'`, no inline scripts); the API keeps `default-src 'none'`.
+
 ## Tests
 `pytest` runs unit, CLI, security, integration (real Git, Gitleaks, OSV-Scanner, Semgrep; skipped if a tool is absent
 or offline) and benchmark-regression tests. Test credentials are synthetic and built at runtime.

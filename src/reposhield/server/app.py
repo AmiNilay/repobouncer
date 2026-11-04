@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import logging
 import uuid
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -32,6 +34,11 @@ SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
+# The dashboard (static SPA) needs scripts/styles from its own origin; the API itself serves no active content.
+DASHBOARD_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
 
 
 class _TooLarge(Exception):
@@ -83,6 +90,23 @@ class BodyLimitMiddleware:
         await send({"type": "http.response.start", "status": 413,
                     "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
         await send({"type": "http.response.body", "body": body})
+
+
+def _mount_dashboard(app: FastAPI, root: Path) -> None:
+    """Serve the built SPA: hashed assets from /assets, index.html for any other non-API route."""
+    root = root.resolve()
+    index = root / "index.html"
+    if not index.is_file():
+        logger.warning("dashboard_dir %s has no index.html; dashboard not served", root)
+        return
+    if (root / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=root / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        if path.startswith(("api/", "assets/")) or path in ("api", "assets"):
+            raise StarletteHTTPException(404, "Not found")
+        return FileResponse(index, headers={"Cache-Control": "no-store"})  # never a user-supplied filesystem path
 
 
 def create_app(
@@ -138,6 +162,10 @@ def create_app(
                 response = JSONResponse({"error": "internal_error", "request_id": request_id}, status_code=500)
         for k, v in SECURITY_HEADERS.items():
             response.headers.setdefault(k, v)
+        if not request.url.path.startswith(("/api", "/healthz")):
+            response.headers["Content-Security-Policy"] = DASHBOARD_CSP
+            if request.url.path.startswith("/assets/"):
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"  # hashed filenames
         response.headers["X-Request-ID"] = request_id
         return response
 
@@ -160,4 +188,6 @@ def create_app(
 
     for module in (auth, repos, scans, dashboard):
         app.include_router(module.router)
+    if settings.dashboard_dir:
+        _mount_dashboard(app, Path(settings.dashboard_dir))
     return app
