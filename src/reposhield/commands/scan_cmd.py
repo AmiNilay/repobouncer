@@ -1,0 +1,96 @@
+"""`reposhield scan`"""
+from __future__ import annotations
+
+from enum import Enum
+from pathlib import Path
+
+import typer
+
+from reposhield.commands.common import (
+    EXIT_OK,
+    EXIT_POLICY_FAILED,
+    console,
+    err_console,
+    fail,
+    load_config_or_exit,
+)
+from reposhield.core.engine.orchestrator import run_scan
+from reposhield.core.git.repo import GitError, find_repo_root
+from reposhield.core.models import SecurityReport
+from reposhield.core.reporting.json_report import report_to_json, write_json_report
+from reposhield.ui.terminal import render_report
+
+LAST_SCAN = Path(".reposhield") / "last-scan.json"
+
+
+class OutputFormat(str, Enum):
+    terminal = "terminal"
+    json = "json"
+
+
+def _select_modules(secrets: bool, dependencies: bool, code: bool, configuration: bool, cfg) -> list[str]:
+    explicit = [
+        m for m, on in
+        (("secrets", secrets), ("dependencies", dependencies), ("code", code), ("configuration", configuration))
+        if on
+    ]
+    if explicit:
+        return explicit
+    s = cfg.scanners
+    return [
+        m for m, on in (
+            ("secrets", s.enable_secrets), ("dependencies", s.enable_dependencies),
+            ("code", s.enable_sast), ("configuration", s.enable_configuration),
+        ) if on
+    ]
+
+
+def exit_code_for(report: SecurityReport) -> int:
+    """0 = clean, 1 = policy failed, 2 = scan incomplete (a scanner could not run)."""
+    if not report.policy_passed:
+        return EXIT_POLICY_FAILED
+    if report.summary.scanners_failed:
+        return 2
+    return EXIT_OK
+
+
+def scan(
+    path: Path = typer.Argument(Path("."), help="Directory to scan."),
+    staged: bool = typer.Option(False, "--staged", help="Scan the staged (index) content of Git files."),
+    secrets: bool = typer.Option(False, "--secrets", help="Run secret detection."),
+    dependencies: bool = typer.Option(False, "--dependencies", help="Run dependency scanning."),
+    code: bool = typer.Option(False, "--code", help="Run static code analysis."),
+    configuration: bool = typer.Option(False, "--configuration", help="Run configuration scanning."),
+    config: Path | None = typer.Option(None, "--config", help="Path to a RepoShield config file."),
+    fmt: OutputFormat = typer.Option(OutputFormat.terminal, "--format", help="Output format."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Also write the JSON report here."),
+    no_save: bool = typer.Option(False, "--no-save", help="Do not save .reposhield/last-scan.json."),
+) -> None:
+    """Scan a repository. Exit codes: 0 clean, 1 policy failed, 2 error or incomplete scan."""
+    root = path.resolve()
+    if not root.is_dir():
+        raise fail(f"not a directory: {root}")
+    try:
+        if staged:
+            root = find_repo_root(root)
+        cfg = load_config_or_exit(root, config)
+        modules = _select_modules(secrets, dependencies, code, configuration, cfg)
+        if not modules:
+            raise fail("all scanner modules are disabled; nothing to scan")
+        report = run_scan(root, cfg, modules, staged=staged)
+    except GitError as err:
+        raise fail(f"git: {err}") from err
+
+    if fmt is OutputFormat.json:
+        typer.echo(report_to_json(report))
+    else:
+        render_report(console, report)
+
+    to_write = [p for p in (output, None if (no_save or staged) else root / LAST_SCAN) if p]
+    for target in to_write:
+        try:
+            write_json_report(report, target)
+        except OSError as err:
+            err_console.print(f"[yellow]warning:[/] could not write {target}: {err}")
+
+    raise typer.Exit(exit_code_for(report))

@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+from reposhield.core.models.severity import Severity
+
+
+class PolicyConfig(BaseModel):
+    """Rules determining whether a scan passes or blocks commits."""
+    fail_on_severity: Severity = Field(
+        default=Severity.HIGH,
+        description="Minimum severity level that causes a non-zero exit code or commit rejection."
+    )
+    block_on_secrets: bool = Field(
+        default=True,
+        description="Always block if any confirmed secret is detected, regardless of severity."
+    )
+    block_on_critical_sast: bool = Field(
+        default=True,
+        description="Always block if critical code injection / vulnerabilities are detected."
+    )
+    max_allowed_findings: int = Field(
+        default=0,
+        description="Maximum number of findings allowed before failing. 0 means zero-tolerance for blocking findings."
+    )
+
+
+class ExclusionsConfig(BaseModel):
+    """Configured paths, rules, and false-positive exemptions."""
+    paths: list[str] = Field(
+        default_factory=lambda: [
+            ".git/**",
+            "node_modules/**",
+            ".venv/**",
+            "venv/**",
+            "__pycache__/**",
+            "dist/**",
+            "build/**",
+            "*.min.js",
+            "*.min.css",
+            "test_fixtures/**",
+            "tests/fixtures/**",
+        ],
+        description="Glob patterns of files and directories to ignore during scanning."
+    )
+    rules: list[str] = Field(
+        default_factory=list,
+        description="Rule IDs or CVE numbers to suppress (e.g. CVE-2023-9999, generic-api-key)."
+    )
+    ignore_fingerprints: list[str] = Field(
+        default_factory=list,
+        description="Specific finding fingerprints/IDs approved as exceptions by security audit."
+    )
+
+
+class ScannerConfig(BaseModel):
+    """Toggles and options for individual scanner engines."""
+    enable_secrets: bool = Field(
+        default=True,
+        description="Enable secret detection (Gitleaks + native entropy engine)."
+    )
+    enable_dependencies: bool = Field(
+        default=True,
+        description="Enable dependency vulnerability scanning (OSV-Scanner)."
+    )
+    enable_sast: bool = Field(
+        default=True,
+        description="Enable static application security testing (Semgrep + AST)."
+    )
+    enable_configuration: bool = Field(
+        default=True,
+        description="Enable configuration file scanning (Docker, CI workflows)."
+    )
+    scanner_timeout_seconds: int = Field(
+        default=60,
+        description="Maximum seconds to allow any individual scanner to execute before timeout."
+    )
+
+
+class RepoShieldConfig(BaseModel):
+    """Root configuration for RepoShield."""
+    version: str = "1"
+    project_name: str = "RepoShield Project"
+    policy: PolicyConfig = Field(default_factory=PolicyConfig)
+    exclusions: ExclusionsConfig = Field(default_factory=ExclusionsConfig)
+    scanners: ScannerConfig = Field(default_factory=ScannerConfig)
+
+    def is_path_excluded(self, file_path: str) -> bool:
+        """Return True if a repo-relative path matches an exclusion pattern.
+
+        Supports ``dir/**`` (directory subtree), bare globs like ``*.min.js``
+        (matched against the file name at any depth) and path globs.
+        """
+        import fnmatch
+        import posixpath
+
+        path = file_path.replace("\\", "/")
+        while path.startswith("./"):
+            path = path[2:]
+        basename = posixpath.basename(path)
+        for raw in self.exclusions.paths:
+            pat = raw.replace("\\", "/")
+            if pat.endswith("/**"):
+                prefix = pat[:-3]
+                if path == prefix or path.startswith(prefix + "/"):
+                    return True
+            if fnmatch.fnmatch(path, pat):
+                return True
+            if "/" not in pat and fnmatch.fnmatch(basename, pat):
+                return True
+        return False
+
+    def is_rule_suppressed(self, rule_id: str) -> bool:
+        """Check if a specific rule is in the suppression list."""
+        return rule_id in self.exclusions.rules

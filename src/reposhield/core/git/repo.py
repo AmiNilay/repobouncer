@@ -1,0 +1,100 @@
+"""Git helpers. Git is only ever invoked with argument lists."""
+from __future__ import annotations
+
+import os
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from reposhield.core.security.paths import UnsafePathError, resolve_inside, safe_relative_path
+from reposhield.core.security.process import CommandError, run_command
+
+
+class GitError(RuntimeError):
+    """A git operation failed."""
+
+
+def _git(root: Path, *args: str) -> bytes:
+    try:
+        proc = run_command(["git", *args], cwd=root, timeout=30)
+    except CommandError as err:
+        raise GitError(str(err)) from err
+    if proc.returncode != 0:
+        raise GitError(proc.stderr.decode("utf-8", "replace").strip() or f"git {args[0]} failed")
+    return proc.stdout
+
+
+def find_repo_root(start: Path) -> Path:
+    """Return the top-level directory of the repository containing ``start``."""
+    out = _git(start, "rev-parse", "--show-toplevel").decode("utf-8", "replace").strip()
+    return Path(out)
+
+
+def staged_files(root: Path) -> list[str]:
+    """Repo-relative paths of added/copied/modified/renamed staged files."""
+    out = _git(root, "-c", "core.quotepath=off", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z")
+    return [p for p in out.decode("utf-8", "replace").split("\0") if p]
+
+
+def head_info(root: Path) -> tuple[str | None, str | None]:
+    """Return (commit hash, branch); either may be None (not a repo, no commits yet)."""
+    try:
+        commit: str | None = _git(root, "rev-parse", "HEAD").decode().strip()
+    except GitError:
+        commit = None
+    try:
+        branch: str | None = _git(root, "rev-parse", "--abbrev-ref", "HEAD").decode().strip()
+    except GitError:
+        branch = None
+    return commit, branch
+
+
+@contextmanager
+def materialize_staged(root: Path, files: list[str]) -> Iterator[Path]:
+    """Write the *staged* (index) content of ``files`` to an isolated temp dir.
+
+    Scanning the index rather than the working tree means unstaged edits cannot hide or
+    fake findings. The directory is removed afterwards, even on error.
+    """
+    with tempfile.TemporaryDirectory(prefix="reposhield-staged-") as tmp:
+        base = Path(tmp)
+        for rel in files:
+            try:
+                safe_relative_path(rel)
+                dest = resolve_inside(base, rel)
+            except UnsafePathError:
+                continue
+            blob = _git(root, "show", f":{rel}")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(blob)
+        yield base
+
+
+HOOK_MARKER = "# REPOSHIELD-HOOK"
+HOOK_SCRIPT = f"""#!/bin/sh
+{HOOK_MARKER} (managed by `reposhield install-hooks`)
+# Note: Git hooks can be bypassed with `git commit --no-verify`.
+# Use a server-side CI check for stronger enforcement.
+if command -v reposhield >/dev/null 2>&1; then
+    exec reposhield scan --staged
+fi
+echo "reposhield is not on PATH; refusing to commit unscanned code." >&2
+exit 1
+"""
+
+
+def install_pre_commit_hook(root: Path, *, force: bool = False) -> Path:
+    """Install the pre-commit hook; refuse to clobber a foreign hook unless ``force``."""
+    hooks_dir = Path(_git(root, "rev-parse", "--git-path", "hooks").decode().strip())
+    if not hooks_dir.is_absolute():
+        hooks_dir = root / hooks_dir
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    hook = hooks_dir / "pre-commit"
+    if hook.exists() and not force:
+        existing = hook.read_text(encoding="utf-8", errors="replace")
+        if HOOK_MARKER not in existing:
+            raise GitError(f"A different pre-commit hook already exists at {hook}. Use --force to replace it.")
+    hook.write_text(HOOK_SCRIPT, encoding="utf-8", newline="\n")
+    os.chmod(hook, 0o755)
+    return hook
