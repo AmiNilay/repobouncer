@@ -1,0 +1,163 @@
+"""FastAPI application factory with security middleware."""
+from __future__ import annotations
+
+import logging
+import uuid
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session, sessionmaker
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from reposhield import __version__
+from reposhield.server.audit import RedactingFilter
+from reposhield.server.db import Base, make_engine, make_session_factory
+from reposhield.server.routers import auth, dashboard, repos, scans
+from reposhield.server.security import RateLimiter
+from reposhield.server.settings import Settings
+
+logger = logging.getLogger("reposhield.server")
+for _name in ("reposhield.server", "reposhield.server.audit"):
+    logging.getLogger(_name).addFilter(RedactingFilter())
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+class _TooLarge(Exception):
+    pass
+
+
+class BodyLimitMiddleware:
+    """Reject oversized request bodies (declared or streamed) with 413 before they are parsed."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        declared = dict(scope.get("headers") or []).get(b"content-length")
+        if declared and declared.isdigit() and int(declared) > self.max_bytes:
+            await self._reject(send)
+            return
+        seen = 0
+        started = False
+
+        async def limited_receive() -> Message:
+            nonlocal seen
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body", b""))
+                if seen > self.max_bytes:
+                    raise _TooLarge
+            return message
+
+        async def tracking_send(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracking_send)
+        except _TooLarge:
+            if not started:
+                await self._reject(send)
+
+    @staticmethod
+    async def _reject(send: Send) -> None:
+        body = b'{"error":"payload_too_large"}'
+        await send({"type": "http.response.start", "status": 413,
+                    "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
+
+
+def create_app(
+    settings: Settings | None = None,
+    session_factory: sessionmaker[Session] | None = None,
+    *,
+    create_tables: bool = True,
+    enable_docs: bool = False,
+) -> FastAPI:
+    settings = settings or Settings.from_env()
+    engine = None
+    if session_factory is None:
+        engine = make_engine(settings.database_url)
+        session_factory = make_session_factory(engine)
+    if create_tables:
+        Base.metadata.create_all(session_factory.kw["bind"])
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        if engine is not None:
+            engine.dispose()
+
+    app = FastAPI(
+        title="RepoShield API", version=__version__, lifespan=lifespan,
+        docs_url="/docs" if enable_docs else None, redoc_url=None, openapi_url="/openapi.json" if enable_docs else None,
+    )
+    app.state.settings = settings
+    app.state.session_factory = session_factory
+    app.state.login_limiter = RateLimiter(settings.login_attempts_per_minute)
+    app.state.login_ip_limiter = RateLimiter(settings.login_attempts_per_minute * 5)
+    app.state.upload_limiter = RateLimiter(settings.uploads_per_minute)
+    app.state.global_limiter = RateLimiter(settings.requests_per_minute)
+
+    if settings.cors_origins:
+        app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
+                           allow_methods=["GET", "POST", "DELETE"], allow_headers=["Authorization", "Content-Type"])
+
+    @app.middleware("http")
+    async def harden(request: Request, call_next):  # type: ignore[no-untyped-def]
+        from reposhield.server.deps import client_ip
+
+        request_id = uuid.uuid4().hex[:12]
+        request.state.request_id = request_id
+        allowed, retry = app.state.global_limiter.check(client_ip(request))
+        if not allowed:
+            response = JSONResponse({"error": "rate_limited"}, status_code=429, headers={"Retry-After": str(retry)})
+        else:
+            try:
+                response = await call_next(request)
+            except Exception:
+                logger.exception("unhandled error request_id=%s path=%s", request_id, request.url.path)
+                response = JSONResponse({"error": "internal_error", "request_id": request_id}, status_code=500)
+        for k, v in SECURITY_HEADERS.items():
+            response.headers.setdefault(k, v)
+        response.headers["X-Request-ID"] = request_id
+        return response
+
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Do not echo submitted values (they may contain passwords or secrets): only location + message.
+        details = [{"loc": [str(p) for p in e.get("loc", [])], "msg": str(e.get("msg", ""))} for e in exc.errors()]
+        return JSONResponse({"error": "validation_error", "details": details[:20]}, status_code=422)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        return JSONResponse({"error": exc.detail if isinstance(exc.detail, str) else "error"},
+                            status_code=exc.status_code, headers=getattr(exc, "headers", None))
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        return {"status": "ok", "version": __version__}
+
+    for module in (auth, repos, scans, dashboard):
+        app.include_router(module.router)
+    return app

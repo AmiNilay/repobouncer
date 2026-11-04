@@ -8,6 +8,7 @@ from reposhield.commands.hooks_cmd import install_hooks, uninstall_hooks
 from reposhield.commands.init_cmd import init
 from reposhield.commands.report_cmd import report
 from reposhield.commands.scan_cmd import scan
+from reposhield.commands.server_cmd import serve, upload
 
 app = typer.Typer(
     name="reposhield",
@@ -38,3 +39,5 @@ app.command("scan")(scan)
 app.command("report")(report)
 app.command("install-hooks")(install_hooks)
 app.command("uninstall-hooks")(uninstall_hooks)
+app.command("serve")(serve)
+app.command("upload")(upload)

@@ -45,9 +45,8 @@ def _find_semgrep() -> str | None:
     found = shutil.which("semgrep")
     if found:
         return found
-    exe = Path(__file__).resolve().parent.parent / ".venv" / "Scripts" / "semgrep.exe"
-    nix = exe.parent.parent / "bin" / "semgrep"
-    for cand in (exe, nix):
+    base = Path(__file__).resolve().parent.parent
+    for cand in (base / ".venv-tools" / "Scripts" / "semgrep.exe", base / ".venv-tools" / "bin" / "semgrep"):
         if cand.is_file():
             return str(cand)
     return None

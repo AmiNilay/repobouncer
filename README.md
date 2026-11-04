@@ -14,7 +14,8 @@ commits through a Git pre-commit hook. A FastAPI backend and React dashboard are
 ```
 python -m venv .venv && .venv\Scripts\activate      # or: source .venv/bin/activate
 pip install -e ".[dev]"
-pip install semgrep                                  # SAST engine
+pipx install semgrep   # or a dedicated venv; keep it OUT of this venv (conflicting pins). Then set REPOSHIELD_SEMGREP_PATH if needed
+pip install -e ".[server]"                           # optional: API server (FastAPI, SQLAlchemy, Alembic)
 winget install Gitleaks.Gitleaks Google.OSVScanner   # or brew/apt/releases; or set REPOSHIELD_*_PATH
 pytest
 ```
@@ -29,6 +30,7 @@ never silently treated as clean.
 | `reposhield scan [PATH]` | Scan a directory (`--staged`, `--secrets`, `--dependencies`, `--code`, `--configuration`, `--format terminal\|json\|html`, `-o FILE`) |
 | `reposhield report` | Re-render the last scan (`--format terminal\|json\|html`, `--no-evidence`) |
 | `reposhield install-hooks` / `uninstall-hooks` | Manage the pre-commit hook (see [docs/GIT_HOOKS.md](docs/GIT_HOOKS.md)) |
+| `reposhield serve` / `upload` | Run the API server; upload a scan report to it (see below) |
 | `reposhield --version` | Print the version |
 
 Exit codes: `0` clean, `1` policy failed (blocking findings), `2` error or incomplete scan.
@@ -66,6 +68,18 @@ No shell is ever used to run tools (argument lists only); scanned repo content i
 Git **index** from an isolated temp directory that is always removed; paths are checked against traversal; symlinks are
 not followed; secrets are redacted before storage or logging; HTML reports escape all values, contain no scripts and
 only link `https://` URLs.
+
+## API server (optional)
+`reposhield serve` runs the FastAPI backend (`pip install -e ".[server]"`). Configure with environment variables:
+`REPOSHIELD_DATABASE_URL` (default SQLite; use `postgresql+psycopg://...` in production), `REPOSHIELD_ALLOW_REGISTRATION`
+(the first registered user becomes admin; further sign-ups are closed unless enabled), `REPOSHIELD_CORS_ORIGINS`,
+`REPOSHIELD_TRUST_PROXY`. Create the schema with `alembic upgrade head`.
+Workflow: `reposhield scan` -> `REPOSHIELD_TOKEN=... reposhield upload --repo-id N`.
+Security: scrypt password hashes; opaque bearer tokens stored only as SHA-256 hashes and shown once; per-IP/email login
+throttling and request rate limits (in-process: use a shared store when running several workers); body-size limits;
+strict input validation (validation errors never echo submitted values); security headers; generic 500 responses with a
+request id; every query is scoped to the owner (foreign resources return 404); an admin-only audit log that never records
+secrets; uploaded evidence is re-redacted server-side. The API does not clone or execute repositories.
 
 ## Tests
 `pytest` runs unit, CLI, security, integration (real Git, Gitleaks, OSV-Scanner, Semgrep; skipped if a tool is absent
