@@ -32,7 +32,10 @@ _CRITICAL_PREFIXES = (
     "private-key", "aws-", "gcp-", "azure-", "github-", "gitlab-", "stripe-", "slack-",
     "pypi-", "npm-", "digitalocean-", "sendgrid-", "twilio-", "alibaba-", "openai-", "anthropic-",
 )
-_POTENTIAL_RULES = {"generic-api-key": Severity.HIGH, "jwt": Severity.MEDIUM, "jwt-base64": Severity.MEDIUM}
+_POTENTIAL_RULES = {
+    "generic-api-key": Severity.HIGH, "jwt": Severity.MEDIUM, "jwt-base64": Severity.MEDIUM,
+    "hardcoded-password-assignment": Severity.HIGH,
+}
 
 REMEDIATION = (
     "Remove the credential from the code, rotate/revoke it (assume it is compromised if it was "
@@ -41,8 +44,42 @@ REMEDIATION = (
 )
 
 
+# RepoShield custom rules. Gitleaks' defaults do not cover these two secret shapes.
+_PLACEHOLDER_RE = (
+    r"(?i)^(password|passwd|pass|pwd|changeme|change-me|example|secret|xxx+|\*+|\$\{.*|%s|<.*|\{\{.*|null|none)$"
+)
+
+CUSTOM_RULES_TOML = f"""
+[[rules]]
+id = "db-connection-string-password"
+description = "Database connection string with an embedded password"
+regex = \'\'\'(?i)\\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\\+srv)?|redis|amqps?|mssql|sqlserver)://[^\\s:/@'"]+:([^\\s@'"/]{{6,}})@\'\'\'
+secretGroup = 1
+entropy = 2.5
+keywords = ["://"]
+
+[[rules.allowlists]]
+regexTarget = "secret"
+regexes = [\'\'\'{_PLACEHOLDER_RE}\'\'\']
+
+[[rules]]
+id = "hardcoded-password-assignment"
+description = "Hardcoded password assigned to a variable or setting"
+regex = \'\'\'(?i)\\b[\\w.-]*(?:password|passwd|pwd)[\\w.-]*["']?\\s*[:=]\\s*["']([^"'\\s$<{{]{{8,64}})["']\'\'\'
+secretGroup = 1
+entropy = 3.0
+keywords = ["password", "passwd", "pwd"]
+
+[[rules.allowlists]]
+regexTarget = "secret"
+regexes = [\'\'\'{_PLACEHOLDER_RE}\'\'\']
+"""
+
+
 def classify(rule_id: str) -> tuple[Severity, bool]:
     """Return (severity, confirmed) for a Gitleaks rule id."""
+    if rule_id == "db-connection-string-password":
+        return Severity.HIGH, True
     if rule_id in _POTENTIAL_RULES:
         return _POTENTIAL_RULES[rule_id], False
     if rule_id.startswith(_CRITICAL_PREFIXES):
@@ -86,7 +123,7 @@ def build_gitleaks_config(config: RepoShieldConfig, root: Path) -> str:
         lines.append("paths = [")
         lines.extend(f"  {json.dumps(r, ensure_ascii=False)}," for r in regexes)
         lines.append("]")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n" + CUSTOM_RULES_TOML
 
 
 def _mask_line(line: str, start_col: int, end_col: int) -> str:
