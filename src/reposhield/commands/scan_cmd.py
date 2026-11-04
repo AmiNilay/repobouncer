@@ -17,6 +17,7 @@ from reposhield.commands.common import (
 from reposhield.core.engine.orchestrator import run_scan
 from reposhield.core.git.repo import GitError, find_repo_root
 from reposhield.core.models import SecurityReport
+from reposhield.core.reporting.html_report import render_html
 from reposhield.core.reporting.json_report import report_to_json, write_json_report
 from reposhield.ui.terminal import render_report
 
@@ -26,6 +27,7 @@ LAST_SCAN = Path(".reposhield") / "last-scan.json"
 class OutputFormat(str, Enum):
     terminal = "terminal"
     json = "json"
+    html = "html"
 
 
 def _select_modules(secrets: bool, dependencies: bool, code: bool, configuration: bool, cfg) -> list[str]:
@@ -63,7 +65,8 @@ def scan(
     configuration: bool = typer.Option(False, "--configuration", help="Run configuration scanning."),
     config: Path | None = typer.Option(None, "--config", help="Path to a RepoShield config file."),
     fmt: OutputFormat = typer.Option(OutputFormat.terminal, "--format", help="Output format."),
-    output: Path | None = typer.Option(None, "--output", "-o", help="Also write the JSON report here."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Also write the report to this file (HTML with --format html, otherwise JSON)."),
+    no_evidence: bool = typer.Option(False, "--no-evidence", help="Omit code excerpts from HTML output."),
     no_save: bool = typer.Option(False, "--no-save", help="Do not save .reposhield/last-scan.json."),
 ) -> None:
     """Scan a repository. Exit codes: 0 clean, 1 policy failed, 2 error or incomplete scan."""
@@ -83,13 +86,20 @@ def scan(
 
     if fmt is OutputFormat.json:
         typer.echo(report_to_json(report))
+    elif fmt is OutputFormat.html:
+        if output is None:
+            typer.echo(render_html(report, include_evidence=not no_evidence))
     else:
         render_report(console, report)
 
     to_write = [p for p in (output, None if (no_save or staged) else root / LAST_SCAN) if p]
     for target in to_write:
         try:
-            write_json_report(report, target)
+            if fmt is OutputFormat.html and target == output:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(render_html(report, include_evidence=not no_evidence), encoding="utf-8")
+            else:
+                write_json_report(report, target)
         except OSError as err:
             err_console.print(f"[yellow]warning:[/] could not write {target}: {err}")
 

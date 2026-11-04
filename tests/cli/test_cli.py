@@ -112,7 +112,7 @@ def test_report_roundtrip_and_errors(tmp_path, fake_registry):
     assert r.exit_code == 0 and "config.py:15" in r.stdout
     r = runner.invoke(app, ["report", "--input", str(saved), "--format", "json"])
     assert json.loads(r.stdout)["findings"]
-    assert runner.invoke(app, ["report", "--input", str(saved), "--format", "html"]).exit_code == 2
+    assert "<!doctype html>" in runner.invoke(app, ["report", "--input", str(saved), "--format", "html"]).stdout
     assert runner.invoke(app, ["report", "--input", str(tmp_path / "nope.json")]).exit_code == 2
 
 

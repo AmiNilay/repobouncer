@@ -8,6 +8,7 @@ import typer
 
 from reposhield.commands.common import console, fail
 from reposhield.commands.scan_cmd import LAST_SCAN
+from reposhield.core.reporting.html_report import render_html
 from reposhield.core.reporting.json_report import (
     ReportFormatError,
     read_json_report,
@@ -26,16 +27,23 @@ def report(
     input_path: Path = typer.Option(LAST_SCAN, "--input", "-i", help="JSON report produced by `scan`."),
     fmt: ReportFormat = typer.Option(ReportFormat.terminal, "--format", help="Output format."),
     output: Path | None = typer.Option(None, "--output", "-o", help="Write to a file instead of stdout."),
+    no_evidence: bool = typer.Option(False, "--no-evidence", help="Omit code excerpts (HTML only)."),
 ) -> None:
     """Render the most recent (or a given) scan result."""
-    if fmt is ReportFormat.html:
-        raise fail("HTML reports are not implemented yet (planned: Phase 7)")
     try:
         data = read_json_report(input_path)
     except ReportFormatError as err:
         raise fail(f"{err}. Run `reposhield scan` first.") from err
 
-    if fmt is ReportFormat.json:
+    if fmt is ReportFormat.html:
+        text = render_html(data, include_evidence=not no_evidence)
+        if output:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(text, encoding="utf-8")
+            console.print(f"Wrote {output}")
+        else:
+            typer.echo(text)
+    elif fmt is ReportFormat.json:
         text = report_to_json(data)
         if output:
             output.write_text(text + "\n", encoding="utf-8")
@@ -44,5 +52,5 @@ def report(
             typer.echo(text)
     else:
         if output:
-            raise fail("--output is only supported with --format json for now")
+            raise fail("--output is only supported with --format json or html")
         render_report(console, data)
