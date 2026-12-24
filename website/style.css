@@ -100,3 +100,18 @@ footer.band{padding-block:32px}
 .steps li{counter-increment:step}
 .steps h3::before{content:counter(step) ". "}
 @media(max-width:480px){.top nav{gap:0 14px}.top nav a{font-size:15px}}
+.try{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 22px;border-bottom:1px solid #ddd4d1;font-weight:650;font-size:16px}
+.file{position:relative}
+.file h2,.file>p{padding-right:84px}
+.sheet button{min-height:44px;min-width:76px;padding:0 14px;border:2px solid var(--black);border-radius:4px;background:#fff;color:var(--black);font:650 15px Archivo,"Segoe UI",sans-serif;cursor:pointer}
+.sheet button:hover{background:var(--black);color:#fff}
+.sheet button:focus-visible{outline-color:var(--black)}
+.file button{position:absolute;right:22px;bottom:14px}
+.file mark{box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.file.fixed mark{background:#d5efdf}
+.file.fixed b{color:#1d6a43}
+.sheet figcaption{transition:background-color .2s}
+.sheet.passed figcaption{background:#1d6a43}
+@media(max-width:860px){.try{padding-inline:16px}.file button{right:16px}}
+@media(prefers-reduced-motion:reduce){.sheet figcaption{transition:none}}
+@media(min-width:861px){.pitch{align-self:start;padding-top:clamp(24px,6vw,84px)}}

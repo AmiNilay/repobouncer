@@ -6,6 +6,17 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>RepoShield</title>
 <meta name="description" content="RepoShield is a free, open-source command-line tool that checks a code repository for leaked secrets, vulnerable packages, risky code and unsafe configuration.">
+<link rel="canonical" href="https://aminilay.github.io/reposhield/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RepoShield">
+<meta property="og:title" content="RepoShield: catch the leaked key before you commit it">
+<meta property="og:description" content="A free command-line tool that checks your code for secrets, vulnerable packages, risky code and unsafe configuration.">
+<meta property="og:url" content="https://aminilay.github.io/reposhield/">
+<meta property="og:image" content="https://aminilay.github.io/reposhield/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RepoShield stopping a commit that contains a GitHub token">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 4h24v14L16 29 4 18z' fill='%23ff5d47'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script src="site.js" defer></script>
@@ -35,22 +46,22 @@
     <p class="note">Version 0.1.0, Apache 2.0 license. Needs Python 3.10 or newer. <a href="#install">See the install steps</a></p>
   </div>
   <figure class="sheet">
-    <div class="file"><h2>settings.py</h2>
+    <div class="file" data-demo="settings"><h2>settings.py</h2>
       <pre>DEBUG = False
 <mark>GITHUB_TOKEN = "[REDACTED]"</mark></pre>
       <p><b>Critical</b> GitHub personal access token</p></div>
-    <div class="file"><h2>requirements.txt</h2>
+    <div class="file" data-demo="packages"><h2>requirements.txt</h2>
       <pre><mark>requests==2.19.0</mark></pre>
       <p><b>High</b> CVE-2018-18074, fixed in 2.20.0</p></div>
-    <div class="file"><h2>run.py</h2>
+    <div class="file" data-demo="code"><h2>run.py</h2>
       <pre><mark>subprocess.call(request.args["c"], shell=True)</mark></pre>
       <p><b>High</b> User input reaches a shell command</p></div>
-    <div class="file"><h2>Dockerfile</h2>
+    <div class="file" data-demo="docker"><h2>Dockerfile</h2>
       <pre><mark>FROM python:latest</mark></pre>
       <p><b>Low</b> Base image is not pinned</p></div>
-    <figcaption><strong>Policy: failed</strong> <span>26 findings in 4 files. Exit code 1.</span></figcaption>
+    <figcaption><strong>Policy: failed</strong> <span class="count">26 findings in 4 files. Exit code 1.</span></figcaption>
   </figure>
-  <p class="note source">Selected findings from a real scan of a small demo project, December 2026. The token was made up for the demo.</p>
+  <p class="note source">One finding shown per file. All results come from real scans of a small demo project, December 2026. The token was made up.</p>
 </section>
 
 <section class="band" id="checks">
