@@ -1,6 +1,6 @@
-name: RepoShield scan
+name: RepoBouncer scan
 description: Check code for leaked secrets, vulnerable packages, risky code and unsafe configuration.
-author: RepoShield Contributors
+author: RepoBouncer Contributors
 branding:
   icon: shield
   color: red
@@ -8,7 +8,7 @@ branding:
 inputs:
   config-ref:
     description: >-
-      Commit to read .reposhield.yaml from. The default is the base commit of a pull request, so that a pull
+      Commit to read .repobouncer.yaml from. The default is the base commit of a pull request, so that a pull
       request cannot relax its own checks, or the pushed commit otherwise.
     default: ""
   upload:
@@ -29,7 +29,7 @@ runs:
   using: composite
   steps:
     # The scanned repository is untrusted, so nothing is installed or imported from inside it.
-    - name: Install RepoShield and its scanners
+    - name: Install RepoBouncer and its scanners
       shell: bash
       working-directory: ${{ runner.temp }}
       run: bash "$GITHUB_ACTION_PATH/action/install.sh"
@@ -47,7 +47,7 @@ runs:
       uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: ${{ steps.scan.outputs.sarif-file }}
-        category: reposhield
+        category: repobouncer
     - name: Result
       shell: bash
       env:
@@ -55,6 +55,6 @@ runs:
         UPLOAD: ${{ steps.upload.outcome }}
       run: |
         if [ "$UPLOAD" = failure ]; then
-          echo "::warning::RepoShield could not show its findings on GitHub. Check the security-events: write permission. Pull requests from forks and private repositories without GitHub Code Security cannot upload."
+          echo "::warning::RepoBouncer could not show its findings on GitHub. Check the security-events: write permission. Pull requests from forks and private repositories without GitHub Code Security cannot upload."
         fi
         exit "${EXIT_CODE:-2}"

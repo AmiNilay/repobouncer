@@ -14,12 +14,12 @@ import time
 from datetime import date
 from pathlib import Path
 
-from reposhield.core.config.schema import RepoShieldConfig
-from reposhield.core.engine.orchestrator import run_scan
-from reposhield.core.models import Finding, SecurityReport
-from reposhield.core.scanners.gitleaks import GitleaksScanner
-from reposhield.core.scanners.osv import OsvScanner
-from reposhield.core.scanners.semgrep import SemgrepScanner
+from repobouncer.core.config.schema import RepoBouncerConfig
+from repobouncer.core.engine.orchestrator import run_scan
+from repobouncer.core.models import Finding, SecurityReport
+from repobouncer.core.scanners.gitleaks import GitleaksScanner
+from repobouncer.core.scanners.osv import OsvScanner
+from repobouncer.core.scanners.semgrep import SemgrepScanner
 from tests.benchmark.corpus import ALL_CASES, Case
 
 MODULE_NAMES = {"secrets": "Secrets (Gitleaks)", "dependencies": "Dependencies (OSV-Scanner)",
@@ -51,7 +51,7 @@ def _scanner(module: str, binaries: dict[str, str | None]):
         return OsvScanner(binaries["osv"])
     if module == "code":
         return SemgrepScanner(binaries["semgrep"])
-    from reposhield.core.scanners.config_scan import ConfigScanner
+    from repobouncer.core.scanners.config_scan import ConfigScanner
 
     return ConfigScanner()
 
@@ -67,10 +67,10 @@ def run_benchmark(binaries: dict[str, str | None]) -> dict:
         except Exception as err:  # noqa: BLE001
             results["modules"][module] = {"skipped": str(err)}
             continue
-        with tempfile.TemporaryDirectory(prefix="reposhield-bench-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="repobouncer-bench-") as tmp:
             root = Path(tmp)
             _write(root, cases)
-            cfg = RepoShieldConfig()
+            cfg = RepoBouncerConfig()
             cfg.exclusions.paths = [p for p in cfg.exclusions.paths if "test" not in p]
             start = time.monotonic()
             rep: SecurityReport = run_scan(root, cfg, [module], scanners=[scanner])
@@ -96,7 +96,7 @@ def run_benchmark(binaries: dict[str, str | None]) -> dict:
 
 def to_markdown(results: dict) -> str:
     lines = [
-        "# RepoShield benchmark", "",
+        "# RepoBouncer benchmark", "",
         f"Generated {results['date']} on {results['platform']}.", "",
         "These numbers describe detection **on this labeled corpus only** (`tests/benchmark/corpus.py`). They are not a",
         "claim about real-world detection rates; no scanner finds every vulnerability. Dependency results depend on the",

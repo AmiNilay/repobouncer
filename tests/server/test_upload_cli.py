@@ -1,4 +1,4 @@
-"""`reposhield upload` against a real uvicorn server on a local socket."""
+"""`repobouncer upload` against a real uvicorn server on a local socket."""
 import socket
 import threading
 import time
@@ -9,11 +9,11 @@ import pytest
 import uvicorn
 from typer.testing import CliRunner
 
-from reposhield.core.models import SecurityReport
-from reposhield.core.reporting.json_report import write_json_report
-from reposhield.main import app as cli
-from reposhield.server.app import create_app
-from reposhield.server.settings import Settings
+from repobouncer.core.models import SecurityReport
+from repobouncer.core.reporting.json_report import write_json_report
+from repobouncer.main import app as cli
+from repobouncer.server.app import create_app
+from repobouncer.server.settings import Settings
 from tests.server.conftest import PASSWORD, finding, report
 
 
@@ -49,24 +49,24 @@ def test_upload_roundtrip(live_server, tmp_path, monkeypatch):
 
     rep = SecurityReport.model_validate(report([finding()]))
     path = write_json_report(rep, tmp_path / "scan.json")
-    monkeypatch.setenv("REPOSHIELD_TOKEN", token)
+    monkeypatch.setenv("REPOBOUNCER_TOKEN", token)
     r = CliRunner().invoke(cli, ["upload", "--repo-id", str(repo["id"]), "--server", base, "-i", str(path)])
     assert r.exit_code == 0 and "1 findings" in r.stdout and "1 new" in r.stdout
     assert token not in r.stdout
     scans = httpx.get(f"{base}/api/v1/repos/{repo['id']}/scans", headers=h).json()
     assert len(scans) == 1
 
-    monkeypatch.setenv("REPOSHIELD_TOKEN", "rs_wrong")
+    monkeypatch.setenv("REPOBOUNCER_TOKEN", "rs_wrong")
     bad = CliRunner().invoke(cli, ["upload", "--repo-id", str(repo["id"]), "--server", base, "-i", str(path)])
     assert bad.exit_code == 2 and "HTTP 401" in bad.output
 
 
 def test_upload_refuses_unsafe_configurations(tmp_path, monkeypatch):
     path = write_json_report(SecurityReport(target_path="."), tmp_path / "s.json")
-    monkeypatch.delenv("REPOSHIELD_TOKEN", raising=False)
+    monkeypatch.delenv("REPOBOUNCER_TOKEN", raising=False)
     r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "-i", str(path)])
-    assert r.exit_code == 2 and "REPOSHIELD_TOKEN" in r.output
-    monkeypatch.setenv("REPOSHIELD_TOKEN", "rs_x")
+    assert r.exit_code == 2 and "REPOBOUNCER_TOKEN" in r.output
+    monkeypatch.setenv("REPOBOUNCER_TOKEN", "rs_x")
     r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "--server", "http://example.com", "-i", str(path)])
     assert r.exit_code == 2 and "refusing to send a token" in r.output
     r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "-i", str(tmp_path / "missing.json")])
@@ -81,7 +81,7 @@ def test_upload_refuses_unsafe_configurations(tmp_path, monkeypatch):
 ])
 def test_upload_never_contacts_lookalike_or_malformed_servers(tmp_path, monkeypatch, server):
     path = write_json_report(SecurityReport(target_path="."), tmp_path / "s.json")
-    monkeypatch.setenv("REPOSHIELD_TOKEN", "rs_x")
+    monkeypatch.setenv("REPOBOUNCER_TOKEN", "rs_x")
     r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "--server", server, "-i", str(path)])
     assert r.exit_code == 2 and "refusing to send a token" in r.output
 
@@ -107,7 +107,7 @@ def test_upload_does_not_forward_the_token_through_a_redirect(tmp_path, monkeypa
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
         path = write_json_report(SecurityReport(target_path="."), tmp_path / "s.json")
-        monkeypatch.setenv("REPOSHIELD_TOKEN", "rs_x")
+        monkeypatch.setenv("REPOBOUNCER_TOKEN", "rs_x")
         server = f"http://127.0.0.1:{httpd.server_port}"
         r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "--server", server, "-i", str(path)])
     finally:
@@ -120,6 +120,6 @@ def test_upload_does_not_forward_the_token_through_a_redirect(tmp_path, monkeypa
 def test_history_reports_are_not_uploaded(live_server, tmp_path, monkeypatch):
     # They would be compared with normal scans and make current findings look resolved.
     path = write_json_report(SecurityReport(target_path=".", history=True), tmp_path / "h.json")
-    monkeypatch.setenv("REPOSHIELD_TOKEN", "rs_x")
+    monkeypatch.setenv("REPOBOUNCER_TOKEN", "rs_x")
     r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "--server", live_server, "-i", str(path)])
     assert r.exit_code == 2 and "history" in r.output

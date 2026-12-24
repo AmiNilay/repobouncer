@@ -3,16 +3,16 @@ from datetime import date, timedelta
 import pytest
 from pydantic import ValidationError
 
-from reposhield.core.config.schema import ExceptionEntry, RepoShieldConfig
-from reposhield.core.engine.orchestrator import run_scan
-from reposhield.core.engine.policy import apply_exceptions
+from repobouncer.core.config.schema import ExceptionEntry, RepoBouncerConfig
+from repobouncer.core.engine.orchestrator import run_scan
+from repobouncer.core.engine.policy import apply_exceptions
 from tests.helpers import FakeScanner, make_finding
 
 
 def test_exceptions_audited_expired_and_scoped():
     a = make_finding(rule="r1", path="legacy/a.py")
     b = make_finding(rule="r1", path="new/b.py")
-    cfg = RepoShieldConfig()
+    cfg = RepoBouncerConfig()
     cfg.exceptions = [
         ExceptionEntry(rule_id="r1", path="legacy/*", reason="legacy code scheduled for removal", approved_by="sec"),
         ExceptionEntry(finding_id=b.finding_id, reason="expired approval", approved_by="sec", expires=date(2020, 1, 1)),
@@ -36,7 +36,7 @@ def test_exception_requires_reason_approver_and_target(bad):
 def test_exception_unblocks_scan_and_is_recorded(tmp_path):
     (tmp_path / "config.py").write_text("x")
     finding = make_finding()
-    cfg = RepoShieldConfig()
+    cfg = RepoBouncerConfig()
     cfg.exceptions = [ExceptionEntry(finding_id=finding.finding_id, reason="fake key in mock server fixture",
                                      approved_by="sec", expires=date.today() + timedelta(days=30))]
     rep = run_scan(tmp_path, cfg, ["secrets"], scanners=[FakeScanner(findings=[finding])])
@@ -45,9 +45,9 @@ def test_exception_unblocks_scan_and_is_recorded(tmp_path):
 
 
 def test_exceptions_loaded_from_yaml(tmp_path):
-    from reposhield.core.config.loader import load_config
+    from repobouncer.core.config.loader import load_config
 
-    cfg_file = tmp_path / ".reposhield.yaml"
+    cfg_file = tmp_path / ".repobouncer.yaml"
     cfg_file.write_text(
         "exceptions:\n  - rule_id: CVE-2023-0001\n    reason: not reachable in our build\n"
         "    approved_by: jane\n    expires: 2030-01-01\n"

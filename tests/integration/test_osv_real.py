@@ -1,10 +1,10 @@
 """Integration tests against the real OSV-Scanner (requires binary and network; skipped otherwise)."""
 import pytest
 
-from reposhield.core.config.schema import RepoShieldConfig
-from reposhield.core.engine.orchestrator import run_scan
-from reposhield.core.models import Severity
-from reposhield.core.scanners.osv import OsvScanner
+from repobouncer.core.config.schema import RepoBouncerConfig
+from repobouncer.core.engine.orchestrator import run_scan
+from repobouncer.core.models import Severity
+from repobouncer.core.scanners.osv import OsvScanner
 from tests.conftest import write_tree
 
 NPM_LOCK = (
@@ -16,7 +16,7 @@ PKG_JSON = '{"name":"x","version":"1.0.0","dependencies":{"lodash":"4.17.15"}}'
 
 
 def _scan(root, binary, config=None):
-    return run_scan(root, config or RepoShieldConfig(), ["dependencies"], scanners=[OsvScanner(binary)])
+    return run_scan(root, config or RepoBouncerConfig(), ["dependencies"], scanners=[OsvScanner(binary)])
 
 
 def _online_or_skip(rep):

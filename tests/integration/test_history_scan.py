@@ -1,14 +1,14 @@
-"""`reposhield scan --history` against real Git and Gitleaks (skipped when Gitleaks is not installed)."""
+"""`repobouncer scan --history` against real Git and Gitleaks (skipped when Gitleaks is not installed)."""
 import json
 import shutil
 
 import pytest
 from typer.testing import CliRunner
 
-from reposhield.core.config.schema import ExceptionEntry, RepoShieldConfig
-from reposhield.core.engine.orchestrator import run_history_scan
-from reposhield.core.scanners.gitleaks import GitleaksHistoryScanner
-from reposhield.main import app
+from repobouncer.core.config.schema import ExceptionEntry, RepoBouncerConfig
+from repobouncer.core.engine.orchestrator import run_history_scan
+from repobouncer.core.scanners.gitleaks import GitleaksHistoryScanner
+from repobouncer.main import app
 from tests.conftest import write_tree
 from tests.fakes import fake_github_pat
 from tests.helpers import git, init_repo
@@ -32,7 +32,7 @@ def _leak_then_delete(repo, path="app.py"):
 
 
 def _scan(repo, binary, config=None):
-    return run_history_scan(repo, config or RepoShieldConfig(), scanners=[GitleaksHistoryScanner(binary)])
+    return run_history_scan(repo, config or RepoBouncerConfig(), scanners=[GitleaksHistoryScanner(binary)])
 
 
 def test_finds_a_deleted_secret_and_names_the_commit(tmp_path, gitleaks_binary):
@@ -89,7 +89,7 @@ def test_personal_git_settings_do_not_change_the_result(tmp_path, gitleaks_binar
 def test_exclusions_and_exceptions_apply(tmp_path, gitleaks_binary):
     init_repo(tmp_path)
     _commit(tmp_path, {"tests/fixtures/a.py": SECRET_LINE, "web/dist/b.py": SECRET_LINE, "legacy/c.py": SECRET_LINE})
-    cfg = RepoShieldConfig()
+    cfg = RepoBouncerConfig()
     cfg.exceptions = [ExceptionEntry(rule_id="github-pat", path="legacy/**", reason="revoked last year", approved_by="sec")]
     rep = _scan(tmp_path, gitleaks_binary, cfg)
     assert rep.findings == [] and rep.policy_passed and len(rep.exceptions_applied) == 1
@@ -117,13 +117,13 @@ def test_repository_without_commits(tmp_path, gitleaks_binary):
 
 
 def test_cli(tmp_path, gitleaks_binary, monkeypatch):
-    monkeypatch.setenv("REPOSHIELD_GITLEAKS_PATH", gitleaks_binary)
+    monkeypatch.setenv("REPOBOUNCER_GITLEAKS_PATH", gitleaks_binary)
     _leak_then_delete(tmp_path)
     run = CliRunner().invoke
     assert run(app, ["scan", str(tmp_path), "--secrets", "--no-save"]).exit_code == 0  # current files are clean
     r = run(app, ["scan", str(tmp_path), "--history"])
     assert r.exit_code == 1 and "Commits scanned" in r.stdout
-    assert not (tmp_path / ".reposhield").exists()  # must not replace the last full scan
+    assert not (tmp_path / ".repobouncer").exists()  # must not replace the last full scan
     html = run(app, ["scan", str(tmp_path), "--history", "--format", "html"]).stdout
     assert "commits scanned" in html
     for other in ("--staged", "--dependencies", "--code", "--configuration"):

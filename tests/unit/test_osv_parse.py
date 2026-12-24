@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from reposhield.core.config.schema import RepoShieldConfig
-from reposhield.core.engine.policy import filter_findings
-from reposhield.core.models import Severity
-from reposhield.core.scanners.base import ScannerUnavailableError
-from reposhield.core.scanners.osv import (
+from repobouncer.core.config.schema import RepoBouncerConfig
+from repobouncer.core.engine.policy import filter_findings
+from repobouncer.core.models import Severity
+from repobouncer.core.scanners.base import ScannerUnavailableError
+from repobouncer.core.scanners.osv import (
     OsvScanner,
     cvss_to_severity,
     extract_pyproject_pins,
@@ -99,7 +99,7 @@ def test_suppression_by_any_alias(tmp_path):
     src = tmp_path / "requirements.txt"
     findings = parse_osv_report(_report(src), _map(src))
     for alias in ("CVE-2018-18074", "GHSA-x84v-xcm2-53pg", "PYSEC-2018-28"):
-        cfg = RepoShieldConfig()
+        cfg = RepoBouncerConfig()
         cfg.exclusions.rules = [alias]
         assert filter_findings(findings, cfg) == []
 
@@ -127,8 +127,8 @@ def test_package_json_dependency_count():
 
 
 def test_missing_binary(monkeypatch):
-    monkeypatch.delenv("REPOSHIELD_OSV_PATH", raising=False)
-    monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda _: None)
+    monkeypatch.delenv("REPOBOUNCER_OSV_PATH", raising=False)
+    monkeypatch.setattr("repobouncer.core.scanners.binaries.find_program", lambda _: None)
     with pytest.raises(ScannerUnavailableError) as exc:
         OsvScanner().check_available()
-    assert "reposhield setup" in str(exc.value)
+    assert "repobouncer setup" in str(exc.value)

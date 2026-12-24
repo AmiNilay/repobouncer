@@ -2,13 +2,13 @@
 # Scans the checked-out repository. Always exits 0 so the report can be uploaded; the last step sets the result.
 set -euo pipefail
 
-home="$RUNNER_TEMP/reposhield"
-sarif="$home/reposhield.sarif"
+home="$RUNNER_TEMP/repobouncer"
+sarif="$home/repobouncer.sarif"
 rm -f "$sarif"
-export REPOSHIELD_GITLEAKS_PATH="${REPOSHIELD_GITLEAKS_PATH:-$home/bin/gitleaks}"
-export REPOSHIELD_OSV_PATH="${REPOSHIELD_OSV_PATH:-$home/bin/osv-scanner}"
-export REPOSHIELD_SEMGREP_PATH="${REPOSHIELD_SEMGREP_PATH:-$home/semgrep/bin/semgrep}"
-reposhield="${REPOSHIELD_COMMAND:-$home/app/bin/reposhield}"
+export REPOBOUNCER_GITLEAKS_PATH="${REPOBOUNCER_GITLEAKS_PATH:-$home/bin/gitleaks}"
+export REPOBOUNCER_OSV_PATH="${REPOBOUNCER_OSV_PATH:-$home/bin/osv-scanner}"
+export REPOBOUNCER_SEMGREP_PATH="${REPOBOUNCER_SEMGREP_PATH:-$home/semgrep/bin/semgrep}"
+repobouncer="${REPOBOUNCER_COMMAND:-$home/app/bin/repobouncer}"
 cd "$GITHUB_WORKSPACE"
 
 # actions/checkout fetches one commit by default, so the base commit may be missing.
@@ -21,7 +21,7 @@ fi
 token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 echo "::stop-commands::$token"
 code=0
-COLUMNS=120 "$reposhield" scan . --config-ref "$CONFIG_REF" --no-save --format sarif --output "$sarif" || code=$?
+COLUMNS=120 "$repobouncer" scan . --config-ref "$CONFIG_REF" --no-save --format sarif --output "$sarif" || code=$?
 echo
 echo "::$token::"
 

@@ -1,4 +1,4 @@
-from reposhield.core.models import (
+from repobouncer.core.models import (
     Finding,
     ScanSummary,
     SecurityReport,

@@ -12,13 +12,14 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select
 
-from reposhield.core.models import Severity
-from reposhield.server.app import create_app
-from reposhield.server.github.jobs import SyncJobRunner
-from reposhield.server.models import AuditLog, Scan, WebhookDelivery
-from reposhield.server.settings import Settings
+from repobouncer.core.models import Severity
+from repobouncer.server.app import create_app
+from repobouncer.server.github.jobs import SyncJobRunner
+from repobouncer.server.models import AuditLog, Scan, WebhookDelivery
+from repobouncer.server.settings import Settings
 from tests.helpers import FakeScanner, make_finding
 from tests.server.conftest import register_login
 
@@ -187,7 +188,7 @@ def test_pull_request_scan_creates_failing_check_and_stores_result():
     client, headers, repo = make_env(gh)
     r = send(client, "pull_request", pr_payload())
     assert r.status_code == 202 and r.json() == {"status": "queued"}
-    assert gh.check_runs[77]["create"] == {"name": "RepoShield", "head_sha": SHA, "status": "in_progress"}
+    assert gh.check_runs[77]["create"] == {"name": "RepoBouncer", "head_sha": SHA, "status": "in_progress"}
     done = gh.completed
     assert done["conclusion"] == "failure" and done["status"] == "completed"
     summary = done["output"]["summary"]
@@ -223,7 +224,7 @@ def test_push_to_default_branch_scans_but_other_branches_do_not():
     assert send(client, "push", push_payload(), delivery="d-5555-abcd").json() == {"status": "queued"}
     db = client.app.state.session_factory()
     assert db.scalar(select(Scan)).trigger == "github_push"
-    assert any("contents/.reposhield.yaml" in c.url.path and c.url.params["ref"] == SHA for c in gh.calls)
+    assert any("contents/.repobouncer.yaml" in c.url.path and c.url.params["ref"] == SHA for c in gh.calls)
 
 
 def test_ignored_pr_actions_cause_no_api_calls():
@@ -235,22 +236,23 @@ def test_ignored_pr_actions_cause_no_api_calls():
 
 # ---- trust model: which policy applies -------------------------------------------------------------
 def test_pr_cannot_exempt_itself_via_its_own_config():
-    """The PR head ships a .reposhield.yaml with an exception for the finding. Policy comes from the BASE."""
+    """The PR head ships a .repobouncer.yaml with an exception for the finding. Policy comes from the BASE."""
     finding = make_finding()
     evil = (f"exceptions:\n  - finding_id: {finding.finding_id}\n    reason: trust me, it is fine\n    approved_by: attacker\n")
-    gh = FakeGitHub(tar_bytes=tarball({"config.py": "x = 1\n", ".reposhield.yaml": evil}))  # base has no config
+    gh = FakeGitHub(tar_bytes=tarball({"config.py": "x = 1\n", ".repobouncer.yaml": evil}))  # base has no config
     client, _, _ = make_env(gh, scanners=lambda m: [FakeScanner(findings=[finding])])
     send(client, "pull_request", pr_payload())
     assert gh.completed["conclusion"] == "failure"  # NOT suppressed by the PR's own file
-    fetched = [c for c in gh.calls if "contents/.reposhield.yaml" in c.url.path]
+    fetched = [c for c in gh.calls if "contents/.repobouncer.yaml" in c.url.path]
     assert [c.url.params["ref"] for c in fetched] == [BASE]
 
 
-def test_base_policy_exceptions_do_apply_and_limits_are_clamped():
+@pytest.mark.parametrize("name", [".repobouncer.yaml", ".reposhield.yaml"])  # the second is the earlier name
+def test_base_policy_exceptions_do_apply_and_limits_are_clamped(name):
     finding = make_finding()
     base_cfg = (f"scanners:\n  scanner_timeout_seconds: 999999\nexceptions:\n  - finding_id: {finding.finding_id}\n"
                 f"    reason: approved fixture credential\n    approved_by: sec-team\n")
-    gh = FakeGitHub(files={f"{BASE}:.reposhield.yaml": base_cfg})
+    gh = FakeGitHub(files={f"{BASE}:{name}": base_cfg})
     seen = {}
 
     def factory(modules):
@@ -263,7 +265,7 @@ def test_base_policy_exceptions_do_apply_and_limits_are_clamped():
 
 
 def test_invalid_base_policy_falls_back_to_defaults_with_note():
-    gh = FakeGitHub(files={f"{BASE}:.reposhield.yaml": "policy: {fail_on_severity: 12345}\n"})
+    gh = FakeGitHub(files={f"{BASE}:.repobouncer.yaml": "policy: {fail_on_severity: 12345}\n"})
     client, _, _ = make_env(gh)
     send(client, "pull_request", pr_payload())
     assert gh.completed["conclusion"] == "failure"
@@ -272,8 +274,8 @@ def test_invalid_base_policy_falls_back_to_defaults_with_note():
 
 # ---- failure handling (fail closed) ----------------------------------------------------------------
 def _temp_leftovers() -> set[str]:
-    return {p.name for p in Path(tempfile.gettempdir()).glob("reposhield-gh-*")} | \
-           {p.name for p in Path(tempfile.gettempdir()).glob("reposhield-archive-*")}
+    return {p.name for p in Path(tempfile.gettempdir()).glob("repobouncer-gh-*")} | \
+           {p.name for p in Path(tempfile.gettempdir()).glob("repobouncer-archive-*")}
 
 
 def test_download_failure_fails_the_check_and_leaves_no_temp_files():

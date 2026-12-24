@@ -1,4 +1,4 @@
-# RepoShield website
+# RepoBouncer website
 
 A static page with no build step and no third-party requests. Open `index.html` in a browser to preview it.
 

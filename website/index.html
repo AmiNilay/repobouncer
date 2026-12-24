@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>RepoShield</title>
-<meta name="description" content="RepoShield is a free, open-source command-line tool that checks a code repository for leaked secrets, vulnerable packages, risky code and unsafe configuration.">
-<link rel="canonical" href="https://aminilay.github.io/reposhield/">
+<title>RepoBouncer</title>
+<meta name="description" content="RepoBouncer is a free, open-source command-line tool that checks a code repository for leaked secrets, vulnerable packages, risky code and unsafe configuration.">
+<link rel="canonical" href="https://aminilay.github.io/repobouncer/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="RepoShield">
-<meta property="og:title" content="RepoShield: catch the leaked key before you commit it">
+<meta property="og:site_name" content="RepoBouncer">
+<meta property="og:title" content="RepoBouncer: catch the leaked key before you commit it">
 <meta property="og:description" content="A free command-line tool that checks your code for secrets, vulnerable packages, risky code and unsafe configuration.">
-<meta property="og:url" content="https://aminilay.github.io/reposhield/">
-<meta property="og:image" content="https://aminilay.github.io/reposhield/social.png">
+<meta property="og:url" content="https://aminilay.github.io/repobouncer/">
+<meta property="og:image" content="https://aminilay.github.io/repobouncer/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="RepoShield stopping a commit that contains a GitHub token">
+<meta property="og:image:alt" content="RepoBouncer stopping a commit that contains a GitHub token">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 4h24v14L16 29 4 18z' fill='%23ff5d47'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -24,13 +24,13 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="band top">
-  <a class="brand" href="#main"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4h24v14L16 29 4 18z"/></svg>RepoShield</a>
+  <a class="brand" href="#main"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4h24v14L16 29 4 18z"/></svg>RepoBouncer</a>
   <nav aria-label="Main">
     <a href="#checks">What it does</a>
     <a href="#limits">Limits</a>
     <a href="#install">Install</a>
     <a href="#privacy">Privacy</a>
-    <a href="https://github.com/AmiNilay/reposhield">GitHub</a>
+    <a href="https://github.com/AmiNilay/repobouncer">GitHub</a>
   </nav>
 </header>
 
@@ -38,12 +38,12 @@
 <section class="band hero">
   <div class="pitch">
     <h1>Catch the leaked key before you commit it</h1>
-    <p>RepoShield is a free command-line tool that checks your code for secrets, vulnerable packages, risky code and unsafe configuration. Add its Git hook and it stops the commit when it finds something serious.</p>
+    <p>RepoBouncer is a free command-line tool that checks your code for secrets, vulnerable packages, risky code and unsafe configuration. Add its Git hook and it stops the commit when it finds something serious.</p>
     <p class="actions">
-      <a class="button" href="https://github.com/AmiNilay/reposhield/archive/refs/tags/v0.1.0.zip">Download v0.1.0 (.zip)</a>
-      <a class="button plain" href="https://github.com/AmiNilay/reposhield">View on GitHub</a>
+      <a class="button" href="https://github.com/AmiNilay/repobouncer/archive/refs/tags/v0.2.0.zip">Download v0.2.0 (.zip)</a>
+      <a class="button plain" href="https://github.com/AmiNilay/repobouncer">View on GitHub</a>
     </p>
-    <p class="note">Version 0.1.0, Apache 2.0 license. Needs Python 3.10 or newer. <a href="#install">See the install steps</a></p>
+    <p class="note">Version 0.2.0, Apache 2.0 license. Needs Python 3.10 or newer. <a href="#install">See the install steps</a></p>
   </div>
   <figure class="sheet">
     <div class="file" data-demo="settings"><h2>settings.py</h2>
@@ -66,7 +66,7 @@
 
 <section class="band" id="checks">
   <h2>Four checks, one command</h2>
-  <p class="lead">RepoShield runs three established open-source scanners alongside its own configuration checks, then gives you one report and one pass or fail result.</p>
+  <p class="lead">RepoBouncer runs three established open-source scanners alongside its own configuration checks, then gives you one report and one pass or fail result.</p>
   <dl class="checks">
     <div><dt>Secrets</dt><dd>API tokens, private keys and database passwords. Values are redacted before they reach any report.</dd><dd class="by">Gitleaks</dd></div>
     <div><dt>Packages</dt><dd>Known vulnerabilities in Python and JavaScript dependencies, with the fixed version when the advisory lists one.</dd><dd class="by">OSV-Scanner</dd></div>
@@ -82,7 +82,9 @@
       <li>Scans a whole folder, or only what you have staged in Git</li>
       <li>Blocks on confirmed problems, and reports uncertain ones without blocking</li>
       <li>Says so when a scanner could not run, and never counts that as clean</li>
-      <li>Writes reports for the terminal, as JSON or as HTML</li>
+      <li>Writes reports for the terminal, or as HTML, JSON or SARIF</li>
+      <li>Searches your Git history for leaked secrets, including in deleted files</li>
+      <li>Runs on GitHub pull requests with a ready-made action</li>
       <li>Records who approved each exception, why, and when it expires</li>
       <li>Never executes the code it scans</li>
     </ul>
@@ -92,10 +94,9 @@
     <ul>
       <li>Prove that your code is safe. A clean scan can still miss problems</li>
       <li>Fix anything for you. It suggests a fix, and you make the change</li>
-      <li>Search your Git history. It checks the files as they are now</li>
       <li>Force anyone to use it. <code>git commit --no-verify</code> skips the hook, so add a required check in CI as well</li>
-      <li>Protect its own settings. Anyone who can edit <code>.reposhield.yaml</code> can add exceptions, so review changes to it like code</li>
-      <li>Promise a finished GitHub integration. That part is tested against a simulated GitHub only</li>
+      <li>Protect its own settings. Anyone who can edit <code>.repobouncer.yaml</code> can add exceptions, so review changes to it like code. The GitHub action uses the settings from before a pull request</li>
+      <li>Promise a finished GitHub App for the optional server. That part is tested against a simulated GitHub only</li>
     </ul>
   </div>
 </section>
@@ -104,34 +105,29 @@
   <h2>Install it and run your first scan</h2>
   <ol class="steps">
     <li>
-      <h3>Install the scanners</h3>
-      <p>RepoShield needs these three tools. Without one, that check is skipped and the scan is marked incomplete.</p>
-      <h4>Windows</h4>
-      <pre><code>winget install Gitleaks.Gitleaks Google.OSVScanner
-pipx install semgrep</code></pre>
-      <h4>macOS</h4>
-      <pre><code>brew install pipx gitleaks osv-scanner
-pipx install semgrep</code></pre>
-      <p class="note">On Linux, get <a href="https://github.com/gitleaks/gitleaks/releases">Gitleaks</a> and <a href="https://github.com/google/osv-scanner/releases">OSV-Scanner</a> from their release pages. If you don’t have pipx, <a href="https://pipx.pypa.io/stable/">install it first</a>.</p>
+      <h3>Install RepoBouncer</h3>
+      <p>You need Python 3.10 or newer, Git and <a href="https://pipx.pypa.io/stable/">pipx</a>. This installs version 0.2.0 from GitHub.</p>
+      <pre><code>pipx install git+https://github.com/AmiNilay/repobouncer.git@v0.2.0</code></pre>
+      <p class="note">Downloaded the .zip instead? Extract it, open a terminal in the extracted folder and run <code>pipx install .</code></p>
     </li>
     <li>
-      <h3>Install RepoShield</h3>
-      <p>This installs version 0.1.0 from GitHub, so you need Git too.</p>
-      <pre><code>pipx install git+https://github.com/AmiNilay/reposhield.git@v0.1.0</code></pre>
-      <p class="note">Downloaded the .zip instead? Extract it, open a terminal in the extracted folder and run <code>pipx install .</code></p>
+      <h3>Install the scanners</h3>
+      <p>This downloads Gitleaks, OSV-Scanner and Semgrep into your home folder. It takes a few minutes, and keeps any working ones you already have.</p>
+      <pre><code>repobouncer setup</code></pre>
+      <p class="note">If something doesn’t work, <code>repobouncer doctor</code> shows what’s wrong and how to fix it.</p>
     </li>
     <li>
       <h3>Scan your project</h3>
       <p>Run this inside the project folder. The second line saves a report you can open in a browser.</p>
-      <pre><code>reposhield scan
-reposhield scan --format html -o report.html</code></pre>
+      <pre><code>repobouncer scan
+repobouncer scan --format html -o report.html</code></pre>
     </li>
     <li>
       <h3>Check every commit</h3>
       <p>The first line writes a settings file you can edit. The second adds the Git hook.</p>
-      <pre><code>reposhield init
-reposhield install-hooks</code></pre>
-      <p class="note">To remove the hook, run <code>reposhield uninstall-hooks</code>.</p>
+      <pre><code>repobouncer init
+repobouncer install-hooks</code></pre>
+      <p class="note">To remove the hook, run <code>repobouncer uninstall-hooks</code>.</p>
     </li>
   </ol>
   <h3>What the result means</h3>
@@ -156,11 +152,11 @@ reposhield install-hooks</code></pre>
 </main>
 
 <footer class="band">
-  <p>RepoShield is open source under the Apache 2.0 license.</p>
+  <p>RepoBouncer is open source under the Apache 2.0 license.</p>
   <nav aria-label="Project links">
-    <a href="https://github.com/AmiNilay/reposhield#readme">Documentation</a>
-    <a href="https://github.com/AmiNilay/reposhield/issues">Report a problem</a>
-    <a href="https://github.com/AmiNilay/reposhield">Source code</a>
+    <a href="https://github.com/AmiNilay/repobouncer#readme">Documentation</a>
+    <a href="https://github.com/AmiNilay/repobouncer/issues">Report a problem</a>
+    <a href="https://github.com/AmiNilay/repobouncer">Source code</a>
   </nav>
 </footer>
 </body>

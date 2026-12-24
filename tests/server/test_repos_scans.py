@@ -1,6 +1,6 @@
 import pytest
 
-from reposhield.core.models import Severity, VulnerabilityCategory
+from repobouncer.core.models import Severity, VulnerabilityCategory
 from tests.server.conftest import finding, make_client, new_repo, register_login, report
 
 FAKE_TOKEN = "ghp_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5"[:36]

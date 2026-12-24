@@ -1,25 +1,25 @@
 <p align="center">
-  <img src="docs/images/scan-result.png" alt="RepoShield scan result: a leaked GitHub token, a vulnerable package, a command injection and an unpinned Docker image. Policy failed with 26 findings in 4 files." width="820">
+  <img src="docs/images/scan-result.png" alt="RepoBouncer scan result: a leaked GitHub token, a vulnerable package, a command injection and an unpinned Docker image. Policy failed with 26 findings in 4 files." width="820">
 </p>
 
-<h1 align="center">RepoShield</h1>
+<h1 align="center">RepoBouncer</h1>
 
 <p align="center">
   Check your code for leaked secrets, vulnerable packages, risky code and unsafe configuration before you commit it.
 </p>
 
 <p align="center">
-  <a href="https://github.com/AmiNilay/reposhield/actions/workflows/tests.yml"><img src="https://github.com/AmiNilay/reposhield/actions/workflows/tests.yml/badge.svg?branch=main" alt="Test status"></a>
+  <a href="https://github.com/AmiNilay/repobouncer/actions/workflows/tests.yml"><img src="https://github.com/AmiNilay/repobouncer/actions/workflows/tests.yml/badge.svg?branch=main" alt="Test status"></a>
 </p>
 
 <p align="center">
-  <a href="https://aminilay.github.io/reposhield/">Website</a> ·
+  <a href="https://aminilay.github.io/repobouncer/">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-it-doesnt-do">Limits</a> ·
   <a href="#documentation">Documentation</a>
 </p>
 
-RepoShield is a free command-line tool. It runs three established open-source scanners alongside its own configuration
+RepoBouncer is a free command-line tool. It runs three established open-source scanners alongside its own configuration
 checks, then gives you one report and one pass or fail result. Its Git hook can stop a commit that contains a serious problem.
 
 ## What it checks
@@ -35,52 +35,55 @@ checks, then gives you one report and one pass or fail result. Its Git hook can 
 
 You need Python 3.10 or newer, Git and [pipx](https://pipx.pypa.io/stable/).
 
-**1. Install RepoShield**
+**1. Install RepoBouncer**
 
 ```sh
-pipx install git+https://github.com/AmiNilay/reposhield.git
+pipx install git+https://github.com/AmiNilay/repobouncer.git
 ```
 
-Use this full address. The package called `reposhield` on PyPI is a different, unrelated project.
+Use this full address: RepoBouncer isn't on PyPI.
+
+Coming from RepoShield, the earlier name? Run `pipx uninstall reposhield` first, then `repobouncer install-hooks` in each project.
+Your `.reposhield.yaml` settings keep working. Environment variables now start with `REPOBOUNCER_`.
 
 **2. Install the scanners**
 
 ```sh
-reposhield setup
+repobouncer setup
 ```
 
 This downloads [Gitleaks](https://github.com/gitleaks/gitleaks), [OSV-Scanner](https://github.com/google/osv-scanner) and
-[Semgrep](https://semgrep.dev) into `.reposhield` in your home folder, and keeps any working ones you already have. It takes a few
-minutes. If something doesn't work, `reposhield doctor` shows what's wrong and how to fix it.
+[Semgrep](https://semgrep.dev) into `.repobouncer` in your home folder, and keeps any working ones you already have. It takes a few
+minutes. If something doesn't work, `repobouncer doctor` shows what's wrong and how to fix it.
 
 **3. Scan your project**
 
 ```sh
 cd your-project
-reposhield scan
+repobouncer scan
 ```
 
 **4. Check every commit**
 
 ```sh
-reposhield init            # writes .reposhield.yaml, your settings
-reposhield install-hooks   # adds the Git pre-commit hook
+repobouncer init            # writes .repobouncer.yaml, your settings
+repobouncer install-hooks   # adds the Git pre-commit hook
 ```
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `reposhield setup` | Install the scanners |
-| `reposhield doctor` | Check that everything needed is installed and working |
-| `reposhield scan` | Scan the current folder, or the one you name |
-| `reposhield scan --staged` | Scan only what is staged in Git |
-| `reposhield scan --secrets` | Run one check. Also `--dependencies`, `--code` and `--configuration` |
-| `reposhield scan --format html -o report.html` | Save a report you can open in a browser. `json` and `sarif` work too |
-| `reposhield scan --history` | Look for secrets in all past commits, including deleted files |
-| `reposhield scan --config-ref REF` | Read the settings from a trusted commit. Use this in CI |
-| `reposhield report` | Show the last full scan again |
-| `reposhield uninstall-hooks` | Remove the Git hook |
+| `repobouncer setup` | Install the scanners |
+| `repobouncer doctor` | Check that everything needed is installed and working |
+| `repobouncer scan` | Scan the current folder, or the one you name |
+| `repobouncer scan --staged` | Scan only what is staged in Git |
+| `repobouncer scan --secrets` | Run one check. Also `--dependencies`, `--code` and `--configuration` |
+| `repobouncer scan --format html -o report.html` | Save a report you can open in a browser. `json` and `sarif` work too |
+| `repobouncer scan --history` | Look for secrets in all past commits, including deleted files |
+| `repobouncer scan --config-ref REF` | Read the settings from a trusted commit. Use this in CI |
+| `repobouncer report` | Show the last full scan again |
+| `repobouncer uninstall-hooks` | Remove the Git hook |
 
 Every scan ends with an exit code that scripts and CI can use:
 
@@ -92,7 +95,7 @@ Every scan ends with an exit code that scripts and CI can use:
 
 ## Settings
 
-`.reposhield.yaml` controls what blocks a commit. By default, confirmed problems rated high or critical do, and so does any
+`.repobouncer.yaml` controls what blocks a commit. By default, confirmed problems rated high or critical do, and so does any
 confirmed secret. To accept a finding, record who approved it and why:
 
 ```yaml
@@ -111,10 +114,10 @@ Expired exceptions stop applying, and every exception used appears in the report
 
 ## Use it in CI
 
-A Git hook can be skipped, so add a required CI check as well. On GitHub, save this as `.github/workflows/reposhield.yml`:
+A Git hook can be skipped, so add a required CI check as well. On GitHub, save this as `.github/workflows/repobouncer.yml`:
 
 ```yaml
-name: reposhield
+name: repobouncer
 on:
   pull_request:
   push:
@@ -127,7 +130,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: AmiNilay/reposhield@v0.2.0
+      - uses: AmiNilay/repobouncer@v0.2.0
 ```
 
 It installs the scanners, fails when your policy does, and shows findings on the Security tab and on pull requests. The settings
@@ -145,10 +148,10 @@ For GitLab, start from the [GitLab CI example](docs/ci/gitlab-ci.yml).
 - **Prove your code is safe.** A clean scan can still miss problems. In our small [benchmark](docs/BENCHMARKS.md), the code
   check found 8 of 13 planted vulnerabilities.
 - **Fix anything for you.** It suggests a fix, and you make the change.
-- **Search your Git history automatically.** A normal scan checks the files as they are now. Run `reposhield scan --history` to
+- **Search your Git history automatically.** A normal scan checks the files as they are now. Run `repobouncer scan --history` to
   look for old secrets.
 - **Force anyone to use it.** `git commit --no-verify` skips the hook.
-- **Protect its own settings.** Anyone who can edit `.reposhield.yaml` can add exceptions, so review changes to it like code.
+- **Protect its own settings.** Anyone who can edit `.repobouncer.yaml` can add exceptions, so review changes to it like code.
 
 ## Privacy
 
@@ -172,8 +175,8 @@ Secrets are redacted before they reach any report or log.
 ## Development
 
 ```sh
-git clone https://github.com/AmiNilay/reposhield.git
-cd reposhield
+git clone https://github.com/AmiNilay/repobouncer.git
+cd repobouncer
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev,server]"
@@ -181,10 +184,10 @@ pytest
 ```
 
 Install Semgrep with pipx rather than in this environment, because their dependencies can conflict. If a scanner isn't on your
-`PATH`, set `REPOSHIELD_GITLEAKS_PATH`, `REPOSHIELD_OSV_PATH` or `REPOSHIELD_SEMGREP_PATH`. Tests that need a missing scanner
+`PATH`, set `REPOBOUNCER_GITLEAKS_PATH`, `REPOBOUNCER_OSV_PATH` or `REPOBOUNCER_SEMGREP_PATH`. Tests that need a missing scanner
 are skipped. All test credentials are synthetic.
 
-Found a bug or have an idea? [Open an issue](https://github.com/AmiNilay/reposhield/issues).
+Found a bug or have an idea? [Open an issue](https://github.com/AmiNilay/repobouncer/issues).
 
 ## License
 

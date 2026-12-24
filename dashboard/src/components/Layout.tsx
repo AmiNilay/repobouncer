@@ -10,7 +10,7 @@ export function applyTheme(theme: Theme): void {
 
 export function initialTheme(): Theme {
   try {
-    const saved = localStorage.getItem("reposhield.theme");
+    const saved = localStorage.getItem("repobouncer.theme");
     if (saved === "light" || saved === "dark") return saved;
   } catch {
     /* storage unavailable */
@@ -23,7 +23,7 @@ function ThemeToggle() {
   useEffect(() => {
     applyTheme(theme);
     try {
-      localStorage.setItem("reposhield.theme", theme);
+      localStorage.setItem("repobouncer.theme", theme);
     } catch {
       /* ignore */
     }
@@ -51,7 +51,7 @@ export function Layout() {
       <header className="border-b" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-4">
-            <span className="font-semibold">RepoShield</span>
+            <span className="font-semibold">RepoBouncer</span>
             <nav aria-label="Main" className="flex gap-1">
               <NavLink to="/" end className={navClass}>
                 Overview

@@ -11,9 +11,9 @@ Create a GitHub App (Settings -> Developer settings -> GitHub Apps) with the **m
 
 | Permission | Level | Why |
 |---|---|---|
-| Contents | Read | download the commit snapshot, read `.reposhield.yaml` |
+| Contents | Read | download the commit snapshot, read `.repobouncer.yaml` |
 | Pull requests | Read | PR metadata in webhook payloads |
-| Checks | Read & write | publish the "RepoShield" check run |
+| Checks | Read & write | publish the "RepoBouncer" check run |
 | Metadata | Read | mandatory |
 
 Subscribe to events: **Pull request**, **Push**. Webhook URL: `https://<your-host>/api/v1/webhooks/github`
@@ -23,30 +23,30 @@ Server environment:
 
 | Variable | Meaning |
 |---|---|
-| `REPOSHIELD_GITHUB_APP_ID` | the App id |
-| `REPOSHIELD_GITHUB_PRIVATE_KEY` or `..._PATH` | PEM private key (prefer a mounted secret file via `_PATH`) |
-| `REPOSHIELD_GITHUB_WEBHOOK_SECRET` | the webhook secret; **without it the endpoint answers 503** |
-| `REPOSHIELD_PUBLIC_BASE_URL` | used for "open the full report" links |
-| `REPOSHIELD_GITHUB_API_URL` | GitHub Enterprise Server API root (default `https://api.github.com`) |
-| `REPOSHIELD_MAX_ARCHIVE_BYTES`, `REPOSHIELD_MAX_ARCHIVE_FILES` | snapshot limits (200 MB / 20 000 files) |
+| `REPOBOUNCER_GITHUB_APP_ID` | the App id |
+| `REPOBOUNCER_GITHUB_PRIVATE_KEY` or `..._PATH` | PEM private key (prefer a mounted secret file via `_PATH`) |
+| `REPOBOUNCER_GITHUB_WEBHOOK_SECRET` | the webhook secret; **without it the endpoint answers 503** |
+| `REPOBOUNCER_PUBLIC_BASE_URL` | used for "open the full report" links |
+| `REPOBOUNCER_GITHUB_API_URL` | GitHub Enterprise Server API root (default `https://api.github.com`) |
+| `REPOBOUNCER_MAX_ARCHIVE_BYTES`, `REPOBOUNCER_MAX_ARCHIVE_FILES` | snapshot limits (200 MB / 20 000 files) |
 
 Then, as the administrator: register the installation id (`POST /api/v1/integrations/github/installations`), create the
-repository in RepoShield with its `https://github.com/<owner>/<name>` URL, and link it
+repository in RepoBouncer with its `https://github.com/<owner>/<name>` URL, and link it
 (`PUT /api/v1/repos/{id}/github`). **Only linked repositories are ever scanned**; events for anything else are ignored
 without a single GitHub API call. The scan binaries (Gitleaks, OSV-Scanner, Semgrep) must be installed on the server.
 
 ### Behaviour
 * `pull_request` (opened, synchronize, reopened, ready_for_review) and `push` to the default branch trigger a scan in the
-  background. A **check run** named "RepoShield" is created `in_progress`, then completed as `failure` (policy violated,
+  background. A **check run** named "RepoBouncer" is created `in_progress`, then completed as `failure` (policy violated,
   or a scanner could not run so the scan is incomplete) or `success`. Any error fails the check (fail closed).
 * Results are stored like uploaded scans (history, new/resolved findings, dashboard).
-* Continuous monitoring: see `REPOSHIELD_MONITOR_INTERVAL_HOURS` in the main README.
+* Continuous monitoring: see `REPOBOUNCER_MONITOR_INTERVAL_HOURS` in the main README.
 
 ### Security model
 * **Webhook authentication:** HMAC-SHA256 (`X-Hub-Signature-256`) over the raw body, constant-time comparison, verified
   *before* the body is parsed. Replayed `X-GitHub-Delivery` ids are dropped. All payload fields used in URLs or paths are
   validated against strict patterns.
-* **Policy source:** a PR's own `.reposhield.yaml` is **ignored**; policy comes from the PR's *base* commit (or the pushed
+* **Policy source:** a PR's own `.repobouncer.yaml` is **ignored**; policy comes from the PR's *base* commit (or the pushed
   commit for default-branch pushes). Otherwise a PR could add an exception for its own findings. Timeouts from that file
   are clamped.
 * **Tokens:** installation tokens (1 h) are requested with a reduced permission set, kept only in memory, never written to
@@ -61,7 +61,7 @@ without a single GitHub API call. The scan binaries (Gitleaks, OSV-Scanner, Semg
 ### Known limitations
 * Single-organization model: per-user verification of GitHub installation ownership (OAuth "user authorization")
   is not implemented. Do not expose administrator rights to untrusted users.
-* The job queue is in-process threads (`REPOSHIELD_JOB_WORKERS`); jobs in flight are lost if the server restarts (use GitHub's "Redeliver" button to
+* The job queue is in-process threads (`REPOBOUNCER_JOB_WORKERS`); jobs in flight are lost if the server restarts (use GitHub's "Redeliver" button to
   run them again; it also works for failed or incomplete scans). A
   durable Redis/Celery runner can implement the small `JobRunner` protocol.
 * Fork PRs are scanned from the base repository's copy of the head commit; commits GitHub cannot serve will fail the check.
@@ -80,4 +80,4 @@ The GitHub code is split so a second provider only needs the provider-specific p
 
 Shared and reusable as-is: archive extraction, policy-from-base-ref logic, job runner, ingestion, deduplication, dashboard.
 Unlike GitHub Apps, GitLab/Bitbucket tokens are long-lived: they must be encrypted at rest (key from
-`REPOSHIELD_TOKEN_ENCRYPTION_KEY`, Fernet) and never returned by the API. That storage layer is the main new work.
+`REPOBOUNCER_TOKEN_ENCRYPTION_KEY`, Fernet) and never returned by the API. That storage layer is the main new work.

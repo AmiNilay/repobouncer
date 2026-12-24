@@ -3,8 +3,8 @@ import sys
 import pytest
 from typer.testing import CliRunner
 
-from reposhield.core.scanners import toolbox
-from reposhield.main import app
+from repobouncer.core.scanners import toolbox
+from repobouncer.main import app
 from tests.helpers import init_repo
 
 runner = CliRunner()
@@ -16,8 +16,8 @@ def tools(monkeypatch):
     """Tools on this pretend computer: name -> works?"""
     present: dict[str, bool] = {}
     for var in ("GITLEAKS", "OSV", "SEMGREP"):
-        monkeypatch.delenv(f"REPOSHIELD_{var}_PATH", raising=False)
-    monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda n: n if n in present else None)
+        monkeypatch.delenv(f"REPOBOUNCER_{var}_PATH", raising=False)
+    monkeypatch.setattr("repobouncer.core.scanners.binaries.find_program", lambda n: n if n in present else None)
 
     def version(name, program):
         if not present.get(name):
@@ -61,14 +61,14 @@ def test_setup_continues_after_a_failure_and_reports_it(tools, monkeypatch):
 
 def test_bad_override_is_reported_not_hidden(tools, installs, monkeypatch):
     tools.update(dict.fromkeys(TOOLS, True))
-    monkeypatch.setenv("REPOSHIELD_OSV_PATH", "/nowhere/osv-scanner")
+    monkeypatch.setenv("REPOBOUNCER_OSV_PATH", "/nowhere/osv-scanner")
     r = runner.invoke(app, ["setup"])
-    assert r.exit_code == 2 and "REPOSHIELD_OSV_PATH" in r.stdout and installs == []
+    assert r.exit_code == 2 and "REPOBOUNCER_OSV_PATH" in r.stdout and installs == []
 
 
 def test_doctor_reports_missing_tool_then_all_good(tools, tmp_path):
     r = runner.invoke(app, ["doctor", str(tmp_path)])
-    assert r.exit_code == 2 and "3 problems" in r.stdout and "reposhield setup" in r.stdout
+    assert r.exit_code == 2 and "3 problems" in r.stdout and "repobouncer setup" in r.stdout
     tools.update(dict.fromkeys(TOOLS, True))
     r = runner.invoke(app, ["doctor", str(tmp_path)])
     assert r.exit_code == 0 and "Everything needed is working" in r.stdout
@@ -79,19 +79,19 @@ def test_doctor_checks_settings_and_hook(tools, tmp_path, monkeypatch):
     init_repo(tmp_path)
     assert "not checked automatically" in runner.invoke(app, ["doctor", str(tmp_path)]).stdout
     runner.invoke(app, ["install-hooks", str(tmp_path)])
-    monkeypatch.setattr("reposhield.commands.setup_cmd.find_program", lambda n: n)
+    monkeypatch.setattr("repobouncer.commands.setup_cmd.find_program", lambda n: n)
     r = runner.invoke(app, ["doctor", str(tmp_path)])
     assert r.exit_code == 0 and "commits are checked automatically" in r.stdout
-    monkeypatch.setattr("reposhield.commands.setup_cmd.find_program", lambda n: None)
+    monkeypatch.setattr("repobouncer.commands.setup_cmd.find_program", lambda n: None)
     assert runner.invoke(app, ["doctor", str(tmp_path)]).exit_code == 2
-    (tmp_path / ".reposhield.yaml").write_text("policy: [oops")
+    (tmp_path / ".repobouncer.yaml").write_text("policy: [oops")
     assert "2 problems" in runner.invoke(app, ["doctor", str(tmp_path)]).stdout
 
 
 def test_server_install_advice_names_our_repository(monkeypatch):
-    """`reposhield` on PyPI is an unrelated project: never suggest installing it by bare name."""
+    """The project is not on PyPI: never suggest installing it by bare name."""
     monkeypatch.setitem(sys.modules, "uvicorn", None)
     r = runner.invoke(app, ["serve"])
     message = " ".join(r.output.split())
     assert r.exit_code == 2
-    assert '"reposhield[server] @ git+https://github.com/AmiNilay/reposhield.git"' in message
+    assert '"repobouncer[server] @ git+https://github.com/AmiNilay/repobouncer.git"' in message

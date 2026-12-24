@@ -3,15 +3,15 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from reposhield.core.models import (
+from repobouncer.core.models import (
     Finding,
     ScanSummary,
     SecurityReport,
     Severity,
     VulnerabilityCategory,
 )
-from reposhield.server.app import create_app
-from reposhield.server.settings import Settings
+from repobouncer.server.app import create_app
+from repobouncer.server.settings import Settings
 
 PASSWORD = "correct-horse-battery-9"
 

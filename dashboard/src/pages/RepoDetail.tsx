@@ -26,8 +26,8 @@ export function RepoDetail() {
       {scans.error && <ErrorNote message={scans.error} onRetry={scans.reload} />}
       {scans.data && list.length === 0 && (
         <p className="muted">
-          No scans yet. Run <code className="mono">reposhield scan</code> then{" "}
-          <code className="mono">reposhield upload --repo-id {id}</code>.
+          No scans yet. Run <code className="mono">repobouncer scan</code> then{" "}
+          <code className="mono">repobouncer upload --repo-id {id}</code>.
         </p>
       )}
       {list.length > 0 && (

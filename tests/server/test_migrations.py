@@ -6,14 +6,14 @@ from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import create_engine, inspect
 
-from reposhield.server import models  # noqa: F401
-from reposhield.server.db import Base
+from repobouncer.server import models  # noqa: F401
+from repobouncer.server.db import Base
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def _config(url: str, monkeypatch) -> Config:
-    monkeypatch.setenv("REPOSHIELD_DATABASE_URL", url)
+    monkeypatch.setenv("REPOBOUNCER_DATABASE_URL", url)
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
     return cfg
@@ -36,8 +36,8 @@ def test_upgrade_matches_models_and_downgrades(tmp_path, monkeypatch):
 def test_app_runs_on_migrated_database(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from reposhield.server.app import create_app
-    from reposhield.server.settings import Settings
+    from repobouncer.server.app import create_app
+    from repobouncer.server.settings import Settings
 
     url = f"sqlite:///{(tmp_path / 'm2.db').as_posix()}"
     command.upgrade(_config(url, monkeypatch), "head")

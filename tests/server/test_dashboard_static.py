@@ -1,13 +1,13 @@
 from fastapi.testclient import TestClient
 
-from reposhield.server.app import create_app
-from reposhield.server.settings import Settings
+from repobouncer.server.app import create_app
+from repobouncer.server.settings import Settings
 
 
 def _client(tmp_path):
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
-    (dist / "index.html").write_text("<!doctype html><title>RepoShield</title><div id=root></div>")
+    (dist / "index.html").write_text("<!doctype html><title>RepoBouncer</title><div id=root></div>")
     (dist / "assets" / "app-abc123.js").write_text("console.log('ok')")
     (tmp_path / "secret.txt").write_text("TOP SECRET")
     return TestClient(create_app(Settings(database_url="sqlite://", dashboard_dir=str(dist))), raise_server_exceptions=False)

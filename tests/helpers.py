@@ -4,8 +4,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from reposhield.core.models import Finding, Severity, VulnerabilityCategory
-from reposhield.core.scanners.base import ScanContext, Scanner, ScannerUnavailableError
+from repobouncer.core.models import Finding, Severity, VulnerabilityCategory
+from repobouncer.core.scanners.base import ScanContext, Scanner, ScannerUnavailableError
 
 
 class FakeScanner(Scanner):

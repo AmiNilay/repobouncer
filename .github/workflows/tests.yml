@@ -52,7 +52,7 @@ jobs:
           gitleaks version
           osv-scanner --version
           semgrep --version
-      - name: Install RepoShield
+      - name: Install RepoBouncer
         run: pip install -e ".[dev,server]"
       - name: Test
         run: pytest -q -rs
@@ -76,9 +76,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install ".[dev]"
-      - run: reposhield setup --force
-      - run: reposhield doctor
-      - run: reposhield scan . --no-save
+      - run: repobouncer setup --force
+      - run: repobouncer doctor
+      - run: repobouncer scan . --no-save
       - run: pytest -q tests/security tests/unit tests/cli
 
   dashboard:
@@ -127,4 +127,4 @@ jobs:
           OUTCOME: ${{ steps.leak.outcome }}
         run: |
           test "$OUTCOME" = failure
-          grep -q '"ruleId": "github-pat"' "$RUNNER_TEMP/reposhield/reposhield.sarif"
+          grep -q '"ruleId": "github-pat"' "$RUNNER_TEMP/repobouncer/repobouncer.sarif"

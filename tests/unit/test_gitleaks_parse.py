@@ -3,10 +3,10 @@ import json
 
 import pytest
 
-from reposhield.core.config.schema import RepoShieldConfig
-from reposhield.core.models import Severity
-from reposhield.core.scanners.base import ScannerUnavailableError
-from reposhield.core.scanners.gitleaks import (
+from repobouncer.core.config.schema import RepoBouncerConfig
+from repobouncer.core.models import Severity
+from repobouncer.core.scanners.base import ScannerUnavailableError
+from repobouncer.core.scanners.gitleaks import (
     GitleaksScanner,
     build_gitleaks_config,
     classify,
@@ -72,17 +72,17 @@ def test_classification():
 
 
 def test_generated_config_uses_defaults_and_anchored_exclusions(tmp_path):
-    toml = build_gitleaks_config(RepoShieldConfig(), tmp_path)
+    toml = build_gitleaks_config(RepoBouncerConfig(), tmp_path)
     assert "useDefault = true" in toml and "[allowlist]" in toml
     assert "node_modules" in toml and "min" in toml
     assert toml.count("^") >= 5  # every exclusion is anchored at the scan root
 
 
 def test_missing_binary_is_unavailable(monkeypatch):
-    monkeypatch.delenv("REPOSHIELD_GITLEAKS_PATH", raising=False)
-    monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda _: None)
+    monkeypatch.delenv("REPOBOUNCER_GITLEAKS_PATH", raising=False)
+    monkeypatch.setattr("repobouncer.core.scanners.binaries.find_program", lambda _: None)
     with pytest.raises(ScannerUnavailableError) as exc:
         GitleaksScanner().check_available()
-    assert "reposhield setup" in str(exc.value)
+    assert "repobouncer setup" in str(exc.value)
     with pytest.raises(ScannerUnavailableError):
         GitleaksScanner(binary="C:/nope/gitleaks.exe").check_available()

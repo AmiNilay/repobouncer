@@ -1,25 +1,25 @@
-"""RepoShield scans its own repository and must pass its own policy (dogfooding gate).
+"""RepoBouncer scans its own repository and must pass its own policy (dogfooding gate).
 
 Source under src/ may never contain findings; the only allowed suppressions are the documented, auditable
-exceptions for synthetic test credentials in .reposhield.yaml.
+exceptions for synthetic test credentials in .repobouncer.yaml.
 """
 from pathlib import Path
 
 import pytest
 
-from reposhield.core.config.loader import load_config
-from reposhield.core.engine.orchestrator import run_scan
-from reposhield.core.scanners.config_scan import ConfigScanner
-from reposhield.core.scanners.gitleaks import GitleaksScanner
-from reposhield.core.scanners.osv import OsvScanner
-from reposhield.core.scanners.semgrep import SemgrepScanner
+from repobouncer.core.config.loader import load_config
+from repobouncer.core.engine.orchestrator import run_scan
+from repobouncer.core.scanners.config_scan import ConfigScanner
+from repobouncer.core.scanners.gitleaks import GitleaksScanner
+from repobouncer.core.scanners.osv import OsvScanner
+from repobouncer.core.scanners.semgrep import SemgrepScanner
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture(scope="module")
 def report(gitleaks_binary, osv_binary, semgrep_binary):
-    cfg = load_config(ROOT / ".reposhield.yaml")
+    cfg = load_config(ROOT / ".repobouncer.yaml")
     scanners = [GitleaksScanner(gitleaks_binary), OsvScanner(osv_binary), SemgrepScanner(semgrep_binary), ConfigScanner()]
     # scratch_*.py helper scripts are throwaway and not part of the product
     return run_scan(ROOT, cfg, ["secrets", "dependencies", "code", "configuration"], scanners=scanners)
@@ -45,8 +45,8 @@ def test_policy_passes_and_exceptions_are_documented(report):
     assert report.exception_warnings == []  # no expired exceptions
     assert report.exceptions_applied, "expected the documented test-credential exceptions to be exercised"
     # Only synthetic test credentials plus the three reviewed product-code exceptions may be suppressed.
-    allowed_src = {"src/reposhield/commands/server_cmd.py", "src/reposhield/core/git/repo.py",
-                   "src/reposhield/core/scanners/toolbox.py"}
+    allowed_src = {"src/repobouncer/commands/server_cmd.py", "src/repobouncer/core/git/repo.py",
+                   "src/repobouncer/core/scanners/toolbox.py"}
     assert all(e["file"].startswith("tests/") or e["file"] in allowed_src for e in report.exceptions_applied)
     assert all(e["approved_by"] and len(e["reason"]) >= 10 for e in report.exceptions_applied)
 

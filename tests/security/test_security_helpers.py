@@ -1,8 +1,8 @@
 import pytest
 
-from reposhield.core.security.paths import UnsafePathError, resolve_inside, safe_relative_path
-from reposhield.core.security.process import CommandError, run_command
-from reposhield.core.security.redaction import redact_secret, redact_text
+from repobouncer.core.security.paths import UnsafePathError, resolve_inside, safe_relative_path
+from repobouncer.core.security.process import CommandError, run_command
+from repobouncer.core.security.redaction import redact_secret, redact_text
 
 FAKE_AWS = "AKIA" + "ABCDEFGHIJKLMNOP"  # fake, non-real key shape
 

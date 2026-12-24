@@ -1,6 +1,6 @@
 import pytest
 
-from reposhield.core.git import repo as gitrepo
+from repobouncer.core.git import repo as gitrepo
 from tests.helpers import git, init_repo
 
 

@@ -3,9 +3,9 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from sqlalchemy import func, select
 
-from reposhield.core.models import Severity
-from reposhield.server.models import FindingRow, Scan, WebhookDelivery
-from reposhield.server.monitor import prune
+from repobouncer.core.models import Severity
+from repobouncer.server.models import FindingRow, Scan, WebhookDelivery
+from repobouncer.server.monitor import prune
 from tests.helpers import FakeScanner, make_finding
 from tests.server.conftest import finding, make_client, new_repo, register_login, report
 from tests.server.test_github_flow import SHA, FakeGitHub, make_env
@@ -119,11 +119,11 @@ def test_prune_expires_old_webhook_deliveries():
 def test_readyz_reports_ready_and_hides_failures():
     from fastapi.testclient import TestClient
 
-    from reposhield.server.app import create_app
-    from reposhield.server.settings import Settings
+    from repobouncer.server.app import create_app
+    from repobouncer.server.settings import Settings
 
     assert make_client().get("/readyz").json() == {"status": "ready"}
-    broken = TestClient(create_app(Settings(database_url="sqlite:////no/such/dir/for/reposhield/x.db"), create_tables=False),
+    broken = TestClient(create_app(Settings(database_url="sqlite:////no/such/dir/for/repobouncer/x.db"), create_tables=False),
                         raise_server_exceptions=False)
     r = broken.get("/readyz")
     assert r.status_code == 503 and r.json() == {"status": "unavailable"}

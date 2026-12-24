@@ -1,7 +1,7 @@
 import pytest
 
-from reposhield.core.config.loader import find_config_file, load_config, save_default_config
-from reposhield.core.config.schema import RepoShieldConfig
+from repobouncer.core.config.loader import find_config_file, load_config, save_default_config
+from repobouncer.core.config.schema import RepoBouncerConfig
 
 
 @pytest.mark.parametrize("path,expected", [
@@ -14,7 +14,7 @@ from reposhield.core.config.schema import RepoShieldConfig
     (".git/config", True),
 ])
 def test_is_path_excluded(path, expected):
-    assert RepoShieldConfig().is_path_excluded(path) is expected
+    assert RepoBouncerConfig().is_path_excluded(path) is expected
 
 
 def test_default_config_roundtrip(tmp_path):
@@ -25,7 +25,7 @@ def test_default_config_roundtrip(tmp_path):
 
 
 def test_malformed_config_raises(tmp_path):
-    bad = tmp_path / ".reposhield.yaml"
+    bad = tmp_path / ".repobouncer.yaml"
     bad.write_text("policy: {fail_on_severity: 12345}\n")
     with pytest.raises(ValueError):
         load_config(bad)

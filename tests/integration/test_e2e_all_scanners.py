@@ -4,16 +4,16 @@ import json
 import pytest
 from typer.testing import CliRunner
 
-from reposhield.main import app
+from repobouncer.main import app
 from tests.conftest import write_tree
 from tests.fakes import fake_github_pat, insecure_code_files, safe_code_files, safe_files
 
 
 @pytest.fixture
 def all_tools(monkeypatch, gitleaks_binary, osv_binary, semgrep_binary):
-    monkeypatch.setenv("REPOSHIELD_GITLEAKS_PATH", gitleaks_binary)
-    monkeypatch.setenv("REPOSHIELD_OSV_PATH", osv_binary)
-    monkeypatch.setenv("REPOSHIELD_SEMGREP_PATH", semgrep_binary)
+    monkeypatch.setenv("REPOBOUNCER_GITLEAKS_PATH", gitleaks_binary)
+    monkeypatch.setenv("REPOBOUNCER_OSV_PATH", osv_binary)
+    monkeypatch.setenv("REPOBOUNCER_SEMGREP_PATH", semgrep_binary)
 
 
 def test_mixed_repo_reports_every_category(tmp_path, all_tools):

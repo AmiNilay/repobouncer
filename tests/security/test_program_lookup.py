@@ -5,8 +5,8 @@ import sys
 
 import pytest
 
-from reposhield.core.scanners.binaries import resolve_binary
-from reposhield.core.security.process import CommandError, find_program, run_command
+from repobouncer.core.scanners.binaries import resolve_binary
+from repobouncer.core.security.process import CommandError, find_program, run_command
 
 EXE = ".exe" if sys.platform == "win32" else ""
 
@@ -26,7 +26,7 @@ def plant(folder, name):
 def hostile_repo(tmp_path, monkeypatch):
     # Some shells set this Windows safety switch; most users do not have it.
     monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
-    monkeypatch.delenv("REPOSHIELD_GITLEAKS_PATH", raising=False)
+    monkeypatch.delenv("REPOBOUNCER_GITLEAKS_PATH", raising=False)
     repo = tmp_path / "repo"
     plant(repo, "git")
     plant(repo, "gitleaks")
@@ -39,7 +39,7 @@ def test_current_directory_is_never_searched(hostile_repo, monkeypatch, path):
     plant(hostile_repo / "bin", "gitleaks")
     monkeypatch.setenv("PATH", path)
     assert find_program("gitleaks") is None
-    assert resolve_binary("gitleaks", "REPOSHIELD_GITLEAKS_PATH") is None
+    assert resolve_binary("gitleaks", "REPOBOUNCER_GITLEAKS_PATH") is None
     with pytest.raises(CommandError):
         run_command(["git", "--version"])
 

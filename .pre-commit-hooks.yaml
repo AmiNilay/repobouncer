@@ -1,13 +1,13 @@
 # For users of the pre-commit framework (https://pre-commit.com):
 #   repos:
-#     - repo: <url of this repository>
-#       rev: v0.1.0
+#     - repo: https://github.com/AmiNilay/repobouncer
+#       rev: v0.2.0
 #       hooks:
-#         - id: reposhield
-- id: reposhield
-  name: RepoShield security scan
+#         - id: repobouncer
+- id: repobouncer
+  name: RepoBouncer security scan
   description: Scan staged files for secrets, vulnerable dependencies, insecure code and risky configuration.
-  entry: reposhield scan --staged
+  entry: repobouncer scan --staged
   language: python
   pass_filenames: false
   always_run: true

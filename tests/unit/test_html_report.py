@@ -2,15 +2,15 @@ import re
 
 from typer.testing import CliRunner
 
-from reposhield.core.models import (
+from repobouncer.core.models import (
     Finding,
     ScanSummary,
     SecurityReport,
     Severity,
     VulnerabilityCategory,
 )
-from reposhield.core.reporting.html_report import render_html
-from reposhield.main import app
+from repobouncer.core.reporting.html_report import render_html
+from repobouncer.main import app
 from tests.helpers import FakeScanner, make_finding
 
 XSS = "<script>alert(1)</script>"
@@ -76,11 +76,11 @@ def test_empty_report_renders():
 
 
 def test_cli_scan_html_to_file_and_report_html(tmp_path, monkeypatch):
-    monkeypatch.setattr("reposhield.core.engine.orchestrator.get_scanners",
+    monkeypatch.setattr("repobouncer.core.engine.orchestrator.get_scanners",
                         lambda m: [FakeScanner(findings=[make_finding()])])
     out = tmp_path / "out" / "r.html"
     r = CliRunner().invoke(app, ["scan", str(tmp_path), "--format", "html", "-o", str(out)])
     assert r.exit_code == 1 and out.read_text(encoding="utf-8").startswith("<!doctype html>")
-    r2 = CliRunner().invoke(app, ["report", "-i", str(tmp_path / ".reposhield" / "last-scan.json"),
+    r2 = CliRunner().invoke(app, ["report", "-i", str(tmp_path / ".repobouncer" / "last-scan.json"),
                                   "--format", "html", "--no-evidence"])
     assert r2.exit_code == 0 and "<html" in r2.stdout and "ab********yz" not in r2.stdout

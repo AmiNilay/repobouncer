@@ -9,7 +9,7 @@ import pytest
 
 
 def _find_gitleaks() -> str | None:
-    env = os.environ.get("REPOSHIELD_GITLEAKS_PATH")
+    env = os.environ.get("REPOBOUNCER_GITLEAKS_PATH")
     if env and Path(env).is_file():
         return env
     found = shutil.which("gitleaks")
@@ -24,7 +24,7 @@ def _find_gitleaks() -> str | None:
 
 
 def _find_osv() -> str | None:
-    env = os.environ.get("REPOSHIELD_OSV_PATH")
+    env = os.environ.get("REPOBOUNCER_OSV_PATH")
     if env and Path(env).is_file():
         return env
     found = shutil.which("osv-scanner")
@@ -39,7 +39,7 @@ def _find_osv() -> str | None:
 
 
 def _find_semgrep() -> str | None:
-    env = os.environ.get("REPOSHIELD_SEMGREP_PATH")
+    env = os.environ.get("REPOBOUNCER_SEMGREP_PATH")
     if env and Path(env).is_file():
         return env
     found = shutil.which("semgrep")
@@ -54,9 +54,9 @@ def _find_semgrep() -> str | None:
 
 @pytest.fixture(autouse=True)
 def _no_installed_tools(monkeypatch, tmp_path_factory):
-    """Tests never see, or change, scanners the developer installed with `reposhield setup`."""
+    """Tests never see, or change, scanners the developer installed with `repobouncer setup`."""
     folder = tmp_path_factory.mktemp("tools")
-    monkeypatch.setattr("reposhield.core.scanners.toolbox.tools_dir", lambda: folder)
+    monkeypatch.setattr("repobouncer.core.scanners.toolbox.tools_dir", lambda: folder)
 
 
 @pytest.fixture(scope="session")

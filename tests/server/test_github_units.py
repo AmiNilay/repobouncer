@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from reposhield.server.github.archive import ArchiveError, safe_extract_tar
-from reposhield.server.github.webhook import parse_event, verify_signature
+from repobouncer.server.github.archive import ArchiveError, safe_extract_tar
+from repobouncer.server.github.webhook import parse_event, verify_signature
 
 SHA = "a" * 40
 BASE = "b" * 40

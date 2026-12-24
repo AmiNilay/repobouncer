@@ -16,8 +16,8 @@ describe("api client", () => {
 
   it("stores the session token in sessionStorage, not localStorage", () => {
     tokenStore.set("rss_x");
-    expect(sessionStorage.getItem("reposhield.token")).toBe("rss_x");
-    expect(localStorage.getItem("reposhield.token")).toBeNull();
+    expect(sessionStorage.getItem("repobouncer.token")).toBe("rss_x");
+    expect(localStorage.getItem("repobouncer.token")).toBeNull();
     tokenStore.clear();
     expect(tokenStore.get()).toBeNull();
   });

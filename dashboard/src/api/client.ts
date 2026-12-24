@@ -1,6 +1,6 @@
 import type { LoginResponse, Overview, Repo, ScanDetail, ScanDiff, ScanSummary } from "./types";
 
-const TOKEN_KEY = "reposhield.token";
+const TOKEN_KEY = "repobouncer.token";
 
 /** Session tokens live in sessionStorage (cleared when the tab closes), never localStorage. */
 export const tokenStore = {
@@ -37,7 +37,7 @@ export class ApiError extends Error {
   }
 }
 
-export const UNAUTHORIZED_EVENT = "reposhield:unauthorized";
+export const UNAUTHORIZED_EVENT = "repobouncer:unauthorized";
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -48,7 +48,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     res = await fetch(path, { ...init, headers });
   } catch {
-    throw new ApiError(0, "Cannot reach the RepoShield server");
+    throw new ApiError(0, "Cannot reach the RepoBouncer server");
   }
   if (res.status === 401 && token) {
     tokenStore.clear();

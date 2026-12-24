@@ -65,7 +65,7 @@ export function Overview() {
       {data.total_repositories === 0 && (
         <p className="muted mt-4">
           Nothing here yet. <Link to="/repositories">Add a repository</Link>, then run{" "}
-          <code className="mono">reposhield scan</code> and <code className="mono">reposhield upload</code>.
+          <code className="mono">repobouncer scan</code> and <code className="mono">repobouncer upload</code>.
         </p>
       )}
     </>

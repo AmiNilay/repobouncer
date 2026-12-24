@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs RepoShield (from this action's own code) and pinned, checksum-verified scanners into RUNNER_TEMP.
+# Installs RepoBouncer (from this action's own code) and pinned, checksum-verified scanners into RUNNER_TEMP.
 set -euo pipefail
 
 GITLEAKS_VERSION=8.30.1
@@ -7,7 +7,7 @@ OSV_VERSION=2.7.0
 SEMGREP_VERSION=1.183.0
 
 if [ "$(uname -s)" != Linux ]; then
-  echo "::error::The RepoShield action needs a Linux runner, for example runs-on: ubuntu-latest"
+  echo "::error::The RepoBouncer action needs a Linux runner, for example runs-on: ubuntu-latest"
   exit 2
 fi
 case "$(uname -m)" in
@@ -20,7 +20,7 @@ case "$(uname -m)" in
   *) echo "::error::Unsupported processor: $(uname -m)"; exit 2 ;;
 esac
 
-home="$RUNNER_TEMP/reposhield"
+home="$RUNNER_TEMP/repobouncer"
 if [ -f "$home/ready" ]; then exit 0; fi # the action already ran in this job
 rm -rf "$home"
 mkdir -p "$home/bin" "$home/source"
@@ -37,12 +37,12 @@ chmod 0755 bin/osv-scanner
 cp -r "$GITHUB_ACTION_PATH/src" "$GITHUB_ACTION_PATH/pyproject.toml" "$GITHUB_ACTION_PATH/README.md" "$GITHUB_ACTION_PATH/LICENSE" source/
 python3 -I -m venv app
 app/bin/python -I -m pip install --quiet --disable-pip-version-check ./source
-# Semgrep's pins can conflict with RepoShield's, so it gets its own environment.
+# Semgrep's pins can conflict with RepoBouncer's, so it gets its own environment.
 python3 -I -m venv semgrep
 semgrep/bin/python -I -m pip install --quiet --disable-pip-version-check "semgrep==${SEMGREP_VERSION}"
 
 bin/gitleaks version
 bin/osv-scanner --version
 semgrep/bin/semgrep --version
-app/bin/reposhield --version
+app/bin/repobouncer --version
 touch ready

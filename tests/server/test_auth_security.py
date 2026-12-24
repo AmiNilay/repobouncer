@@ -3,8 +3,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import select
 
-from reposhield.server.models import ApiToken, AuditLog
-from reposhield.server.security import RateLimiter, hash_password, hash_token, verify_password
+from repobouncer.server.models import ApiToken, AuditLog
+from repobouncer.server.security import RateLimiter, hash_password, hash_token, verify_password
 from tests.server.conftest import PASSWORD, make_client, register_login
 
 

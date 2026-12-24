@@ -1,4 +1,4 @@
-"""Alembic environment. Run with: REPOSHIELD_DATABASE_URL=postgresql+psycopg://... alembic upgrade head"""
+"""Alembic environment. Run with: REPOBOUNCER_DATABASE_URL=postgresql+psycopg://... alembic upgrade head"""
 from __future__ import annotations
 
 import os
@@ -7,16 +7,16 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from reposhield.server import models  # noqa: F401  (registers tables on Base.metadata)
-from reposhield.server.db import Base
+from repobouncer.server import models  # noqa: F401  (registers tables on Base.metadata)
+from repobouncer.server.db import Base
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-url = os.environ.get("REPOSHIELD_DATABASE_URL") or config.get_main_option("sqlalchemy.url")
+url = os.environ.get("REPOBOUNCER_DATABASE_URL") or config.get_main_option("sqlalchemy.url")
 if not url:
-    raise RuntimeError("Set REPOSHIELD_DATABASE_URL to run migrations")
+    raise RuntimeError("Set REPOBOUNCER_DATABASE_URL to run migrations")
 config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
 target_metadata = Base.metadata
 

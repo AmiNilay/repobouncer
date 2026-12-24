@@ -1,9 +1,9 @@
 import pytest
 
-from reposhield.core.config.schema import RepoShieldConfig
-from reposhield.core.models import Severity, VulnerabilityCategory
-from reposhield.core.scanners.base import ScanContext
-from reposhield.core.scanners.config_scan import ConfigScanner, checkers_for
+from repobouncer.core.config.schema import RepoBouncerConfig
+from repobouncer.core.models import Severity, VulnerabilityCategory
+from repobouncer.core.scanners.base import ScanContext
+from repobouncer.core.scanners.config_scan import ConfigScanner, checkers_for
 from tests.conftest import write_tree
 
 DOCKERFILE_BAD = """FROM ubuntu:latest
@@ -78,7 +78,7 @@ jobs:
 
 def _scan(tmp_path, files):
     write_tree(tmp_path, files)
-    return ConfigScanner().scan(ScanContext(tmp_path, list(files), RepoShieldConfig(), 30))
+    return ConfigScanner().scan(ScanContext(tmp_path, list(files), RepoBouncerConfig(), 30))
 
 
 def _ids(findings):
@@ -139,7 +139,7 @@ def test_unrelated_files_ignored_and_big_or_missing_files_safe(tmp_path):
     big = "FROM ubuntu:latest\n" + "# x\n" * 300_000
     f = _scan(tmp_path, {"Dockerfile": big})
     assert f == []  # over the size cap: skipped, not crashed
-    ctx = ScanContext(tmp_path, ["Dockerfile.missing"], RepoShieldConfig(), 5)
+    ctx = ScanContext(tmp_path, ["Dockerfile.missing"], RepoBouncerConfig(), 5)
     assert ConfigScanner().scan(ctx) == []
 
 

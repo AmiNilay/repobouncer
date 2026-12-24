@@ -1,4 +1,4 @@
-"""`reposhield setup`: nothing unverified or half-installed is ever used."""
+"""`repobouncer setup`: nothing unverified or half-installed is ever used."""
 import hashlib
 import io
 import re
@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from reposhield.core.scanners import toolbox
-from reposhield.core.scanners.binaries import resolve_binary
+from repobouncer.core.scanners import toolbox
+from repobouncer.core.scanners.binaries import resolve_binary
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -37,12 +37,12 @@ def test_wrong_checksum_installs_nothing(linux, monkeypatch):
 
 def test_installed_copy_is_used_before_path(linux, monkeypatch):
     serve(monkeypatch, "osv-scanner", "linux_amd64", b"program")
-    monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda name: "/usr/bin/other")
-    monkeypatch.delenv("REPOSHIELD_OSV_PATH", raising=False)
-    assert resolve_binary("osv-scanner", "REPOSHIELD_OSV_PATH") == "/usr/bin/other"
+    monkeypatch.setattr("repobouncer.core.scanners.binaries.find_program", lambda name: "/usr/bin/other")
+    monkeypatch.delenv("REPOBOUNCER_OSV_PATH", raising=False)
+    assert resolve_binary("osv-scanner", "REPOBOUNCER_OSV_PATH") == "/usr/bin/other"
     program = toolbox.install_tool("osv-scanner")
     assert Path(program).read_bytes() == b"program"
-    assert resolve_binary("osv-scanner", "REPOSHIELD_OSV_PATH") == program
+    assert resolve_binary("osv-scanner", "REPOBOUNCER_OSV_PATH") == program
 
 
 def test_program_that_does_not_start_is_not_used(linux, monkeypatch):

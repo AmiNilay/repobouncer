@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from reposhield.core.models import Severity
-from reposhield.core.scanners.base import ScannerUnavailableError
-from reposhield.core.scanners.semgrep import (
+from repobouncer.core.models import Severity
+from repobouncer.core.scanners.base import ScannerUnavailableError
+from repobouncer.core.scanners.semgrep import (
     SemgrepScanner,
     analyzed_file_count,
     coverage_notice,
@@ -76,8 +76,8 @@ def test_valid_rulesets_and_empty():
 
 
 def test_missing_binary(monkeypatch):
-    monkeypatch.delenv("REPOSHIELD_SEMGREP_PATH", raising=False)
-    monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda _: None)
+    monkeypatch.delenv("REPOBOUNCER_SEMGREP_PATH", raising=False)
+    monkeypatch.setattr("repobouncer.core.scanners.binaries.find_program", lambda _: None)
     with pytest.raises(ScannerUnavailableError):
         SemgrepScanner().check_available()
 

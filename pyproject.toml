@@ -3,13 +3,13 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "reposhield"
-version = "0.1.0"
+name = "repobouncer"
+version = "0.2.0"
 description = "Developer Security & Vulnerability Prevention Platform"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
-authors = [{name = "RepoShield Contributors"}]
+authors = [{name = "RepoBouncer Contributors"}]
 keywords = ["security", "vulnerability", "scanner", "gitleaks", "semgrep", "osv", "pre-commit"]
 dependencies = [
     "typer>=0.9.0,<1",
@@ -33,13 +33,13 @@ server = [
 dev = ["pytest>=7.0.0", "pytest-cov", "ruff", "mypy", "types-PyYAML", "httpx>=0.27,<1"]
 
 [project.scripts]
-reposhield = "reposhield.main:app"
+repobouncer = "repobouncer.main:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-reposhield = ["py.typed"]
+repobouncer = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -49,6 +49,6 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/reposhield/commands/*" = ["B008"]
-"src/reposhield/server/routers/*" = ["B008"]
-"src/reposhield/server/deps.py" = ["B008"]
+"src/repobouncer/commands/*" = ["B008"]
+"src/repobouncer/server/routers/*" = ["B008"]
+"src/repobouncer/server/deps.py" = ["B008"]

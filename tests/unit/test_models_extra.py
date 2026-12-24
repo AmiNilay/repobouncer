@@ -1,8 +1,8 @@
 import pytest
 from typer.testing import CliRunner
 
-from reposhield.core.models import Severity, VulnerabilityCategory
-from reposhield.main import app
+from repobouncer.core.models import Severity, VulnerabilityCategory
+from repobouncer.main import app
 from tests.helpers import init_repo
 
 

@@ -1,16 +1,16 @@
 """Integration tests against the real Semgrep (needs binary + network for rule packs)."""
 import pytest
 
-from reposhield.core.config.schema import RepoShieldConfig
-from reposhield.core.engine.orchestrator import run_scan
-from reposhield.core.models import VulnerabilityCategory
-from reposhield.core.scanners.semgrep import SemgrepScanner
+from repobouncer.core.config.schema import RepoBouncerConfig
+from repobouncer.core.engine.orchestrator import run_scan
+from repobouncer.core.models import VulnerabilityCategory
+from repobouncer.core.scanners.semgrep import SemgrepScanner
 from tests.conftest import write_tree
 from tests.fakes import insecure_code_files, safe_code_files
 
 
 def _scan(root, binary, config=None):
-    return run_scan(root, config or RepoShieldConfig(), ["code"], scanners=[SemgrepScanner(binary)])
+    return run_scan(root, config or RepoBouncerConfig(), ["code"], scanners=[SemgrepScanner(binary)])
 
 
 def _online_or_skip(rep):
@@ -60,7 +60,7 @@ def test_no_supported_files_skips_fast(tmp_path, semgrep_binary):
 
 def test_malicious_ruleset_in_config_is_rejected(tmp_path, semgrep_binary):
     write_tree(tmp_path, {"a.py": "x = 1\n"})
-    cfg = RepoShieldConfig()
+    cfg = RepoBouncerConfig()
     cfg.scanners.semgrep_rulesets = ["https://evil.example/rules.yaml"]
     rep = _scan(tmp_path, semgrep_binary, cfg)
     assert "Invalid semgrep ruleset" in rep.summary.scanners_failed["semgrep"]
@@ -68,7 +68,7 @@ def test_malicious_ruleset_in_config_is_rejected(tmp_path, semgrep_binary):
 
 def test_tool_failure_is_reported_not_crash(tmp_path, semgrep_binary):
     write_tree(tmp_path, {"a.py": "x = 1\n"})
-    cfg = RepoShieldConfig()
+    cfg = RepoBouncerConfig()
     cfg.scanners.semgrep_rulesets = ["p/this-pack-does-not-exist-zzz"]
     rep = _scan(tmp_path, semgrep_binary, cfg)
     assert "semgrep" in rep.summary.scanners_failed

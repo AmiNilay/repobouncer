@@ -23,7 +23,7 @@ export function Login() {
 
   return (
     <div className="mx-auto mt-24 max-w-sm px-4">
-      <h1 className="mb-4 text-2xl font-semibold">Sign in to RepoShield</h1>
+      <h1 className="mb-4 text-2xl font-semibold">Sign in to RepoBouncer</h1>
       <form onSubmit={submit} className="surface grid gap-3 p-4">
         <label className="grid gap-1 text-sm">
           Email

@@ -1,21 +1,21 @@
-"""RepoShield's custom Gitleaks rules: DB connection-string passwords and hardcoded passwords."""
+"""RepoBouncer's custom Gitleaks rules: DB connection-string passwords and hardcoded passwords."""
 import pytest
 
 tomli = pytest.importorskip("tomli")
 
-from reposhield.core.config.schema import RepoShieldConfig
-from reposhield.core.engine.orchestrator import run_scan
-from reposhield.core.models import Severity
-from reposhield.core.scanners.gitleaks import GitleaksScanner, build_gitleaks_config, classify
+from repobouncer.core.config.schema import RepoBouncerConfig
+from repobouncer.core.engine.orchestrator import run_scan
+from repobouncer.core.models import Severity
+from repobouncer.core.scanners.gitleaks import GitleaksScanner, build_gitleaks_config, classify
 from tests.conftest import write_tree
 
 
 def _scan(root, binary):
-    return run_scan(root, RepoShieldConfig(), ["secrets"], scanners=[GitleaksScanner(binary)])
+    return run_scan(root, RepoBouncerConfig(), ["secrets"], scanners=[GitleaksScanner(binary)])
 
 
 def test_generated_config_is_valid_toml(tmp_path):
-    doc = tomli.loads(build_gitleaks_config(RepoShieldConfig(), tmp_path))
+    doc = tomli.loads(build_gitleaks_config(RepoBouncerConfig(), tmp_path))
     assert doc["extend"]["useDefault"] is True
     assert {r["id"] for r in doc["rules"]} == {"db-connection-string-password", "hardcoded-password-assignment"}
 

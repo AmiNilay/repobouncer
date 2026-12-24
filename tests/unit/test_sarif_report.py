@@ -2,9 +2,9 @@ import json
 
 from typer.testing import CliRunner
 
-from reposhield.core.models import ScanSummary, SecurityReport, Severity, VulnerabilityCategory
-from reposhield.core.reporting.sarif_report import render_sarif
-from reposhield.main import app
+from repobouncer.core.models import ScanSummary, SecurityReport, Severity, VulnerabilityCategory
+from repobouncer.core.reporting.sarif_report import render_sarif
+from repobouncer.main import app
 from tests.helpers import FakeScanner, make_finding
 
 
@@ -54,7 +54,7 @@ def test_incomplete_scan_is_marked():
 
 
 def test_cli_writes_sarif_and_still_prints_the_result(tmp_path, monkeypatch):
-    monkeypatch.setattr("reposhield.core.engine.orchestrator.get_scanners",
+    monkeypatch.setattr("repobouncer.core.engine.orchestrator.get_scanners",
                         lambda modules: [FakeScanner(findings=[make_finding()])])
     (tmp_path / "config.py").write_text("x")
     out = tmp_path / "out" / "r.sarif"
@@ -63,5 +63,5 @@ def test_cli_writes_sarif_and_still_prints_the_result(tmp_path, monkeypatch):
     assert r.exit_code == 1 and "Policy: FAILED" in r.stdout
     assert len(json.loads(out.read_text(encoding="utf-8"))["runs"][0]["results"]) == 1
     assert json.loads(CliRunner().invoke(app, [*args, "--no-save"]).stdout)["version"] == "2.1.0"
-    last = tmp_path / ".reposhield" / "last-scan.json"
+    last = tmp_path / ".repobouncer" / "last-scan.json"
     assert json.loads(CliRunner().invoke(app, ["report", "-i", str(last), "--format", "sarif"]).stdout)["runs"]

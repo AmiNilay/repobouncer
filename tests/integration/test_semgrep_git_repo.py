@@ -1,17 +1,17 @@
 """Regression: Semgrep used to silently skip nested files when the scanned directory was a real Git repository
-(found by RepoShield scanning its own repository: 1 of 109 files was analyzed)."""
+(found by RepoBouncer scanning its own repository: 1 of 109 files was analyzed)."""
 import pytest
 
-from reposhield.core.config.schema import RepoShieldConfig
-from reposhield.core.engine.orchestrator import run_scan
-from reposhield.core.scanners.semgrep import SemgrepScanner
+from repobouncer.core.config.schema import RepoBouncerConfig
+from repobouncer.core.engine.orchestrator import run_scan
+from repobouncer.core.scanners.semgrep import SemgrepScanner
 from tests.conftest import write_tree
 from tests.fakes import insecure_code_files
 from tests.helpers import git, init_repo
 
 
 def _scan(root, binary, **kw):
-    return run_scan(root, RepoShieldConfig(), ["code"], scanners=[SemgrepScanner(binary)], **kw)
+    return run_scan(root, RepoBouncerConfig(), ["code"], scanners=[SemgrepScanner(binary)], **kw)
 
 
 def _skip_if_incomplete(rep):
@@ -53,9 +53,9 @@ def test_evidence_comes_from_the_real_tree_and_temp_snapshots_are_removed(tmp_pa
     import tempfile
     from pathlib import Path
 
-    before = {p.name for p in Path(tempfile.gettempdir()).glob("reposhield-sg-*")}
+    before = {p.name for p in Path(tempfile.gettempdir()).glob("repobouncer-sg-*")}
     write_tree(tmp_path, {"a/cmd.py": insecure_code_files()["app/cmd.py"]})
     rep = _scan(tmp_path, semgrep_binary)
     _skip_if_incomplete(rep)
     assert rep.findings and "shell=True" in rep.findings[0].evidence
-    assert {p.name for p in Path(tempfile.gettempdir()).glob("reposhield-sg-*")} == before
+    assert {p.name for p in Path(tempfile.gettempdir()).glob("repobouncer-sg-*")} == before

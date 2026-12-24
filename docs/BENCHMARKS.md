@@ -1,4 +1,4 @@
-# RepoShield benchmark
+# RepoBouncer benchmark
 
 Generated 2026-11-05 on Windows-10-10.0.26300-SP0.
 

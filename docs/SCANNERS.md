@@ -1,14 +1,14 @@
 # Scanners, policy and security design
 
 ## Scanners
-**Secrets (Gitleaks).** Runs with a RepoShield-generated config, so a scanned repo's `.gitleaks.toml`, `.gitleaksignore` and inline
-`gitleaks:allow` comments cannot hide secrets; use auditable `exceptions` in `.reposhield.yaml` instead. Adds custom
+**Secrets (Gitleaks).** Runs with a RepoBouncer-generated config, so a scanned repo's `.gitleaks.toml`, `.gitleaksignore` and inline
+`gitleaks:allow` comments cannot hide secrets; use auditable `exceptions` in `.repobouncer.yaml` instead. Adds custom
 rules for database connection-string passwords and hardcoded password assignments. Provider tokens and private keys are
 CRITICAL/confirmed; heuristic rules (`generic-api-key`, `jwt`, `hardcoded-password-assignment`) are *potential* and do
 not block. Secrets are redacted before they enter any finding, report or log. Gitleaks' own defaults skip some paths
 (`node_modules`, vendored code, images).
 
-**Secrets in Git history (Gitleaks).** `reposhield scan --history` reads every commit on every branch and tag, so it finds
+**Secrets in Git history (Gitleaks).** `repobouncer scan --history` reads every commit on every branch and tag, so it finds
 secrets that were later changed or deleted. Each finding names the commit and date, but not the author. The same exclusions,
 exceptions and policy apply. The project's `.gitleaksignore`, `.gitleaks.toml`, `.gitattributes` and `gitleaks:allow` comments
 cannot hide anything. A shallow clone, or history that Git cannot fully read, is reported as incomplete (exit code 2). Merge
@@ -20,7 +20,7 @@ long history, raise `scanners.scanner_timeout_seconds`. History reports cannot b
 missing lockfile is reported as an INFO notice. **Privacy:** package names and versions (never source) are sent to
 osv.dev (and deps.dev for transitive resolution). Severity comes only from advisory data (CVSS bands, else the advisory's
 label, else *unknown* = INFO); fixed versions appear only when the advisory lists them. A scanned repo's
-`osv-scanner.toml` is ignored, so it cannot hide vulnerabilities; use `exceptions` in `.reposhield.yaml` instead.
+`osv-scanner.toml` is ignored, so it cannot hide vulnerabilities; use `exceptions` in `.repobouncer.yaml` instead.
 
 **Static analysis (Semgrep).** Registry packs from `scanners.semgrep_rulesets` (only `p/` and `r/` ids accepted).
 `--metrics=off`; source is never uploaded. Repo `.gitignore`/`.semgrepignore` files and inline `nosemgrep` comments are ignored so they cannot hide code.
@@ -32,7 +32,7 @@ ERROR=HIGH (CRITICAL when impact and confidence are both HIGH), WARNING=MEDIUM, 
 Nothing from the scanned repo is executed.
 
 ## Policy and exceptions
-`.reposhield.yaml` sets `fail_on_severity`, `block_on_secrets`, `block_on_critical_sast`, `max_allowed_findings`, path
+`.repobouncer.yaml` sets `fail_on_severity`, `block_on_secrets`, `block_on_critical_sast`, `max_allowed_findings`, path
 and rule exclusions, scanner toggles and timeouts. Only **confirmed** findings block. `exceptions` entries require a
 `reason` and `approved_by`, may expire, and every applied exception appears in the report.
 
