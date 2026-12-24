@@ -6,6 +6,7 @@ import os
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import typer
 
@@ -31,6 +32,25 @@ def serve(
     uvicorn.run(create_app(enable_docs=docs), host=host, port=port, log_level="info")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would repeat the Authorization header to whatever host a redirect names."""
+
+    def redirect_request(self, *args: object, **kwargs: object) -> None:
+        return None
+
+
+def _may_receive_token(server: str) -> bool:
+    """True for https:// URLs, or plain http to this computer. Compares the exact host name."""
+    try:
+        url = urlsplit(server)
+        host = url.hostname
+    except ValueError:
+        return False
+    if not host or "@" in url.netloc:
+        return False
+    return url.scheme == "https" or (url.scheme == "http" and host in {"localhost", "127.0.0.1", "::1"})
+
+
 def upload(
     repo_id: int = typer.Option(..., "--repo-id", help="Repository id on the server."),
     server: str = typer.Option("http://127.0.0.1:8000", "--server", help="Server base URL."),
@@ -40,8 +60,9 @@ def upload(
     token = os.environ.get("REPOSHIELD_TOKEN", "")
     if not token:
         raise fail("set REPOSHIELD_TOKEN to an API token created on the server")
-    if not server.startswith(("https://", "http://127.0.0.1", "http://localhost")):
-        raise fail("refusing to send a token over plain http to a non-local server; use https://")
+    if not _may_receive_token(server):
+        raise fail("refusing to send a token to this address: use https:// without a username "
+                   "(plain http is only allowed for localhost)")
     try:
         data = read_json_report(input_path).to_dict()
     except ReportFormatError as err:
@@ -52,7 +73,7 @@ def upload(
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=30) as resp:
             result = json.loads(resp.read())
     except urllib.error.HTTPError as err:
         raise fail(f"server rejected the upload: HTTP {err.code}") from err

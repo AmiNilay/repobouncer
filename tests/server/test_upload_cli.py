@@ -2,6 +2,7 @@
 import socket
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import httpx
 import pytest
@@ -67,8 +68,50 @@ def test_upload_refuses_unsafe_configurations(tmp_path, monkeypatch):
     assert r.exit_code == 2 and "REPOSHIELD_TOKEN" in r.output
     monkeypatch.setenv("REPOSHIELD_TOKEN", "rs_x")
     r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "--server", "http://example.com", "-i", str(path)])
-    assert r.exit_code == 2 and "plain http" in r.output
+    assert r.exit_code == 2 and "refusing to send a token" in r.output
     r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "-i", str(tmp_path / "missing.json")])
     assert r.exit_code == 2
     r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "--server", "http://127.0.0.1:1", "-i", str(path)])
     assert r.exit_code == 2 and "could not reach" in r.output
+
+
+@pytest.mark.parametrize("server", [
+    "http://localhost.example.invalid", "http://127.0.0.1.example.invalid", "http://127.0.0.1@example.invalid",
+    "http://localhost:80@example.invalid", "https://user:pw@example.invalid", "https://", "ftp://localhost", "http://[::1",
+])
+def test_upload_never_contacts_lookalike_or_malformed_servers(tmp_path, monkeypatch, server):
+    path = write_json_report(SecurityReport(target_path="."), tmp_path / "s.json")
+    monkeypatch.setenv("REPOSHIELD_TOKEN", "rs_x")
+    r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "--server", server, "-i", str(path)])
+    assert r.exit_code == 2 and "refusing to send a token" in r.output
+
+
+def test_upload_does_not_forward_the_token_through_a_redirect(tmp_path, monkeypatch):
+    seen: list[tuple[str, str | None]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def _handle(self):
+            seen.append((self.path, self.headers.get("Authorization")))
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.send_response(302)
+            self.send_header("Location", "/elsewhere")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_GET = do_POST = _handle
+
+        def log_message(self, *args):
+            pass
+
+    httpd = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        path = write_json_report(SecurityReport(target_path="."), tmp_path / "s.json")
+        monkeypatch.setenv("REPOSHIELD_TOKEN", "rs_x")
+        server = f"http://127.0.0.1:{httpd.server_port}"
+        r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "--server", server, "-i", str(path)])
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert r.exit_code == 2 and "HTTP 302" in r.output
+    assert [p for p, _ in seen] == ["/api/v1/repos/1/scans"]
