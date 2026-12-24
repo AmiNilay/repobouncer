@@ -202,7 +202,7 @@ class SemgrepScanner(Scanner):
             if copied == 0:
                 return []
             args = [binary, "scan", "--json", "--quiet", "--metrics=off", "--disable-version-check",
-                    "--no-git-ignore", "--x-ignore-semgrepignore-files", "--project-root", str(snap),
+                    "--no-git-ignore", "--x-ignore-semgrepignore-files", "--disable-nosem", "--project-root", str(snap),
                     "--max-target-bytes", _MAX_BYTES]
             for rs in rulesets:
                 args += ["--config", rs]

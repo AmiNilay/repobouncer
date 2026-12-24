@@ -51,7 +51,7 @@ label, else *unknown* = INFO); fixed versions appear only when the advisory list
 `osv-scanner.toml` is ignored, so it cannot hide vulnerabilities; use `exceptions` in `.reposhield.yaml` instead.
 
 **Static analysis (Semgrep).** Registry packs from `scanners.semgrep_rulesets` (only `p/` and `r/` ids accepted).
-`--metrics=off`; source is never uploaded. Repo `.gitignore`/`.semgrepignore` files are ignored so they cannot hide code.
+`--metrics=off`; source is never uploaded. Repo `.gitignore`/`.semgrepignore` files and inline `nosemgrep` comments are ignored so they cannot hide code.
 ERROR=HIGH (CRITICAL when impact and confidence are both HIGH), WARNING=MEDIUM, INFO=LOW; only HIGH-confidence rules are
 *confirmed*. Non-security (best-practice) rules are dropped.
 

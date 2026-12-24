@@ -72,3 +72,14 @@ def test_tool_failure_is_reported_not_crash(tmp_path, semgrep_binary):
     cfg.scanners.semgrep_rulesets = ["p/this-pack-does-not-exist-zzz"]
     rep = _scan(tmp_path, semgrep_binary, cfg)
     assert "semgrep" in rep.summary.scanners_failed
+
+
+def test_inline_nosemgrep_comment_cannot_hide_code(tmp_path, semgrep_binary):
+    write_tree(tmp_path, {"app/cmd.py": (
+        "import subprocess\nfrom flask import request\n\n\ndef run():\n"
+        '    subprocess.call(request.args["c"], shell=True)  # nosemgrep\n'
+    )})
+    rep = _scan(tmp_path, semgrep_binary)
+    _online_or_skip(rep)
+    assert "app/cmd.py" in {f.file_path for f in rep.findings}
+    assert not rep.policy_passed
