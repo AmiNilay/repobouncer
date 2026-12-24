@@ -61,7 +61,8 @@ without a single GitHub API call. The scan binaries (Gitleaks, OSV-Scanner, Semg
 ### Known limitations
 * Single-organization model: per-user verification of GitHub installation ownership (OAuth "user authorization")
   is not implemented. Do not expose administrator rights to untrusted users.
-* The job queue is in-process threads (`REPOSHIELD_JOB_WORKERS`); jobs in flight are lost if the server restarts. A
+* The job queue is in-process threads (`REPOSHIELD_JOB_WORKERS`); jobs in flight are lost if the server restarts (use GitHub's "Redeliver" button to
+  run them again; it also works for failed or incomplete scans). A
   durable Redis/Celery runner can implement the small `JobRunner` protocol.
 * Fork PRs are scanned from the base repository's copy of the head commit; commits GitHub cannot serve will fail the check.
 

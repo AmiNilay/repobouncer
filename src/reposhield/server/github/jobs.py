@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Protocol
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from reposhield.core.config.loader import load_config_from_text
@@ -29,7 +30,7 @@ from reposhield.server.github.api import GitHubClient, GitHubError
 from reposhield.server.github.archive import ArchiveError, safe_extract_tar
 from reposhield.server.github.webhook import ScanRequest
 from reposhield.server.ingest import TooManyFindingsError, ingest_report
-from reposhield.server.models import Repository, Scan
+from reposhield.server.models import Repository, Scan, WebhookDelivery
 from reposhield.server.settings import Settings
 
 logger = logging.getLogger("reposhield.server.github")
@@ -133,8 +134,11 @@ def run_github_scan(
     scanner_factory: Callable[[list[str]], list[Scanner]],
     req: ScanRequest,
     repo_id: int,
-) -> None:
-    """Execute one scan job. Never raises: failures are reported on the commit and logged."""
+) -> bool:
+    """Execute one scan job. Never raises: failures are reported on the commit and logged.
+
+    Returns True only if every scanner ran and the result was stored and reported.
+    """
     token = ""
     check_id: int | None = None
     try:
@@ -164,12 +168,47 @@ def run_github_scan(
         if check_id is not None:
             conclusion, title, summary = build_summary(report, scan, settings, note)
             client.complete_check_run(token, req.full_name, check_id, conclusion=conclusion, title=title, summary=summary)
+        return not report.summary.scanners_failed
     except (GitHubError, ArchiveError, TooManyFindingsError) as err:
         logger.warning("scan job failed for %s@%s: %s", req.full_name, req.head_sha[:8], err)
         _fail_check(client, token, req, check_id, f"RepoShield could not complete the scan: {err}")
     except Exception:
         logger.exception("unexpected scan job error for %s@%s", req.full_name, req.head_sha[:8])
         _fail_check(client, token, req, check_id, "RepoShield could not complete the scan because of an internal error.")
+    return False
+
+
+def run_webhook_scan(
+    session_factory: sessionmaker[Session],
+    settings: Settings,
+    client: GitHubClient,
+    scanner_factory: Callable[[list[str]], list[Scanner]],
+    req: ScanRequest,
+    repo_id: int,
+    delivery_id: str,
+    in_flight: set[str],
+) -> None:
+    """Run a webhook's scan and remember its delivery id only if the scan completed.
+
+    A failed scan, or one lost in a restart, can therefore be retried with GitHub's "Redeliver" button.
+    """
+    try:
+        if run_github_scan(session_factory, settings, client, scanner_factory, req, repo_id):
+            with session_factory() as db:
+                remember_delivery(db, delivery_id, req.kind)
+    except Exception:
+        logger.exception("could not record webhook delivery for %s", req.full_name)
+    finally:
+        in_flight.discard(delivery_id)
+
+
+def remember_delivery(db: Session, delivery_id: str, event: str) -> None:
+    """Store a finished delivery id so that a replay is ignored."""
+    db.add(WebhookDelivery(delivery_id=delivery_id, event=event))
+    try:
+        db.commit()
+    except IntegrityError:  # another worker finished the same delivery first
+        db.rollback()
 
 
 def _fail_check(client: GitHubClient, token: str, req: ScanRequest, check_id: int | None, message: str) -> None:

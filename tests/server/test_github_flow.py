@@ -17,7 +17,7 @@ from sqlalchemy import select
 from reposhield.core.models import Severity
 from reposhield.server.app import create_app
 from reposhield.server.github.jobs import SyncJobRunner
-from reposhield.server.models import AuditLog, Scan
+from reposhield.server.models import AuditLog, Scan, WebhookDelivery
 from reposhield.server.settings import Settings
 from tests.helpers import FakeScanner, make_finding
 from tests.server.conftest import register_login
@@ -366,3 +366,50 @@ def test_scan_severity_reaches_dashboard_counts():
     client, headers, _ = make_env(gh, scanners=lambda m: [FakeScanner(findings=[make_finding(Severity.HIGH, rule="r1")])])
     send(client, "pull_request", pr_payload())
     assert client.get("/api/v1/dashboard/overview", headers=headers).json()["high_risk_vulnerabilities"] == 1
+
+
+# ---- redelivery ------------------------------------------------------------------------------------
+def test_failed_scan_can_be_redelivered_until_it_succeeds():
+    gh = FakeGitHub()
+    client, _, _ = make_env(gh, scanners=lambda m: [FakeScanner()])
+    gh.tarball_status = 500
+    assert send(client, "pull_request", pr_payload()).json() == {"status": "queued"}
+    assert gh.completed["conclusion"] == "failure"
+    gh.tarball_status = 200
+    assert send(client, "pull_request", pr_payload()).json() == {"status": "queued"}
+    assert gh.completed["conclusion"] == "success"
+    assert send(client, "pull_request", pr_payload()).json() == {"status": "duplicate"}
+
+
+def test_incomplete_scan_can_be_redelivered():
+    client, _, _ = make_env(FakeGitHub(), scanners=lambda m: [FakeScanner("osv", unavailable=True)])
+    for _ in range(2):
+        assert send(client, "pull_request", pr_payload()).json() == {"status": "queued"}
+
+
+def test_running_scan_blocks_duplicates_and_a_lost_job_is_not_remembered():
+    client, _, _ = make_env(FakeGitHub())
+    pending = []
+
+    class HeldRunner:
+        def submit(self, fn, *args):
+            pending.append((fn, args))
+
+    client.app.state.job_runner = HeldRunner()
+    assert send(client, "pull_request", pr_payload()).json() == {"status": "queued"}
+    assert send(client, "pull_request", pr_payload()).json() == {"status": "duplicate"}
+    with client.app.state.session_factory() as db:  # nothing stored, so a restart would allow redelivery
+        assert db.scalars(select(WebhookDelivery)).all() == []
+    fn, args = pending.pop()
+    fn(*args)
+    assert send(client, "pull_request", pr_payload()).json() == {"status": "duplicate"}
+    assert pending == []
+
+
+def test_delivery_for_unlinked_repository_can_be_redelivered_after_linking():
+    client, headers, repo = make_env(FakeGitHub())
+    link = f"/api/v1/repos/{repo['id']}/github"
+    assert client.delete(link, headers=headers).status_code == 204
+    assert send(client, "pull_request", pr_payload()).json() == {"status": "ignored"}
+    assert client.put(link, json={"installation_id": INSTALL}, headers=headers).status_code == 204
+    assert send(client, "pull_request", pr_payload()).json() == {"status": "queued"}

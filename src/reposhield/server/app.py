@@ -155,6 +155,7 @@ def create_app(
     app.state.global_limiter = RateLimiter(settings.requests_per_minute)
     app.state.github_client = GitHubClient(settings, transport=github_transport)  # type: ignore[arg-type]
     app.state.job_runner = job_runner or ThreadJobRunner(settings.job_workers)
+    app.state.deliveries_in_flight = set()  # webhook deliveries whose scan is queued or running
     app.state.scanner_factory = scanner_factory or default_scanner_factory
     app.state.monitor = Monitor(session_factory, settings, app.state.github_client, app.state.scanner_factory,
                                 app.state.job_runner)

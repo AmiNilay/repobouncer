@@ -131,7 +131,7 @@ class GithubInstallation(Base):
 
 
 class WebhookDelivery(Base):
-    """Delivery ids already processed (replay/duplicate protection)."""
+    """Delivery ids fully processed (replay/duplicate protection). Failed scans are not listed."""
     __tablename__ = "webhook_deliveries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     delivery_id: Mapped[str] = mapped_column(String(80), unique=True, index=True)

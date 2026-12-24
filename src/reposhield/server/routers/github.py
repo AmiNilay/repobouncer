@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from reposhield.server.audit import write_audit
 from reposhield.server.deps import admin_user, current_user, get_db, get_settings, owned_repo
-from reposhield.server.github.jobs import find_repository, run_github_scan
+from reposhield.server.github.jobs import find_repository, remember_delivery, run_webhook_scan
 from reposhield.server.github.webhook import parse_event, verify_signature
 from reposhield.server.models import GithubInstallation, User, WebhookDelivery
 from reposhield.server.settings import Settings
@@ -50,30 +50,37 @@ async def github_webhook(request: Request, db: Session = Depends(get_db),
     delivery = request.headers.get("x-github-delivery", "")
     if not _DELIVERY.match(delivery):
         raise HTTPException(400, "Missing or invalid delivery id")
-    try:
-        db.add(WebhookDelivery(delivery_id=delivery, event=event))
-        db.commit()
-    except IntegrityError:
-        db.rollback()
+    state = request.app.state
+    # Check running jobs before the table: a job stores its id first and only then stops being "running".
+    if delivery in state.deliveries_in_flight or db.scalar(
+            select(WebhookDelivery.id).where(WebhookDelivery.delivery_id == delivery)) is not None:
         return {"status": "duplicate"}
     if event == "ping":
+        remember_delivery(db, delivery, event)
         return {"status": "pong"}
     try:
         payload = json.loads(body)
         scan_request = parse_event(event, payload if isinstance(payload, dict) else {})
     except ValueError:
+        remember_delivery(db, delivery, event)
         write_audit(db, request, None, "webhook_invalid", f"github:{event}")
         raise HTTPException(400, "Invalid payload") from None
     if scan_request is None:
+        remember_delivery(db, delivery, event)
         return {"status": "ignored"}
     repo = find_repository(db, scan_request.full_name, scan_request.installation_id)
     if repo is None:
-        return {"status": "ignored"}  # repositories must be registered and linked first
+        # Repositories must be registered and linked first. Not remembered, so it can be redelivered after that.
+        return {"status": "ignored"}
     write_audit(db, request, repo.owner_id, "webhook_scan_queued", f"repo:{repo.id}",
                 f"{scan_request.kind} {scan_request.head_sha[:8]}")
-    state = request.app.state
-    state.job_runner.submit(run_github_scan, state.session_factory, settings, state.github_client,
-                            state.scanner_factory, scan_request, repo.id)
+    state.deliveries_in_flight.add(delivery)
+    try:
+        state.job_runner.submit(run_webhook_scan, state.session_factory, settings, state.github_client,
+                                state.scanner_factory, scan_request, repo.id, delivery, state.deliveries_in_flight)
+    except Exception:
+        state.deliveries_in_flight.discard(delivery)
+        raise
     return {"status": "queued"}
 
 
