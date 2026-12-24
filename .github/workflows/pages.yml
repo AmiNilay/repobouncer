@@ -1,7 +1,11 @@
-# Publishes the website/ folder to GitHub Pages. Runs only when started by hand from the Actions tab.
+# Publishes the website/ folder to GitHub Pages. Runs when a change to that folder reaches main,
+# or by hand from the Actions tab.
 # First choose Settings > Pages > Source > "GitHub Actions".
 name: publish website
 on:
+  push:
+    branches: [main]
+    paths: ["website/**"]
   workflow_dispatch:
 
 permissions:
