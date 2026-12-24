@@ -27,7 +27,7 @@ never silently treated as clean.
 | Command | Purpose |
 |---|---|
 | `reposhield init` | Write a default `.reposhield.yaml` |
-| `reposhield scan [PATH]` | Scan a directory (`--staged`, `--secrets`, `--dependencies`, `--code`, `--configuration`, `--format terminal\|json\|html`, `-o FILE`) |
+| `reposhield scan [PATH]` | Scan a directory (`--staged`, `--secrets`, `--dependencies`, `--code`, `--configuration`, `--config-ref REF`, `--format terminal\|json\|html`, `-o FILE`) |
 | `reposhield report` | Re-render the last scan (`--format terminal\|json\|html`, `--no-evidence`) |
 | `reposhield install-hooks` / `uninstall-hooks` | Manage the pre-commit hook (see [docs/GIT_HOOKS.md](docs/GIT_HOOKS.md)) |
 | `reposhield serve` / `upload` | Run the API server; upload a scan report to it (see below) |
@@ -63,6 +63,10 @@ Nothing from the scanned repo is executed.
 `.reposhield.yaml` sets `fail_on_severity`, `block_on_secrets`, `block_on_critical_sast`, `max_allowed_findings`, path
 and rule exclusions, scanner toggles and timeouts. Only **confirmed** findings block. `exceptions` entries require a
 `reason` and `approved_by`, may expire, and every applied exception appears in the report.
+
+By default the policy is read from the scanned folder, so a change could relax its own checks. In CI, pass
+`--config-ref <base commit>` to read it from trusted history instead (see `docs/ci/`). Also protect the CI workflow file:
+anyone who can change it can remove the scan.
 
 ## Security design
 No shell is ever used to run tools (argument lists only); scanned repo content is never executed; staged scans read the

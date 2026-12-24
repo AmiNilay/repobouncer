@@ -1,9 +1,15 @@
 reposhield:
   image: python:3.12
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    GIT_DEPTH: "0"   # the base commit must be available for --config-ref
   script:
     - pip install reposhield semgrep
     # install gitleaks and osv-scanner from official releases (pin versions, verify checksums)
-    - reposhield scan --format json --output reposhield-report.json
+    # Policy comes from the base commit, so a merge request cannot relax its own checks.
+    - reposhield scan --config-ref "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_SHA}" --format json --output reposhield-report.json
   artifacts:
     when: always
     paths: [reposhield-report.json]

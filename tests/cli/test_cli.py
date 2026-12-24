@@ -127,3 +127,53 @@ def test_exit_code_for_helper():
     from reposhield.core.models import SecurityReport
 
     assert scan_cmd.exit_code_for(SecurityReport(target_path=".")) == 0
+
+
+def _repo_whose_change_hides_findings(path):
+    """Base commit has a normal policy; the next commit excludes every file."""
+    init_repo(path)
+    (path / "config.py").write_text("x")
+    (path / ".reposhield.yaml").write_text("version: '1'\n")
+    git(path, "add", ".")
+    git(path, "commit", "-qm", "base")
+    base = git(path, "rev-parse", "HEAD").strip()
+    (path / ".reposhield.yaml").write_text("exclusions:\n  paths: ['**']\n")
+    git(path, "commit", "-qam", "hide everything")
+    return base
+
+
+def test_config_ref_ignores_policy_in_the_scanned_change(tmp_path, fake_registry):
+    fake_registry(FakeScanner(findings=[make_finding()]))
+    base = _repo_whose_change_hides_findings(tmp_path)
+    assert runner.invoke(app, ["scan", str(tmp_path), "--no-save"]).exit_code == 0  # policy from the change
+    assert runner.invoke(app, ["scan", str(tmp_path), "--no-save", "--config-ref", base]).exit_code == 1
+
+
+def test_config_ref_without_config_file_uses_defaults(tmp_path, fake_registry):
+    fake_registry(FakeScanner(findings=[make_finding()]))
+    init_repo(tmp_path)
+    git(tmp_path, "commit", "-qm", "empty", "--allow-empty")
+    base = git(tmp_path, "rev-parse", "HEAD").strip()
+    (tmp_path / ".reposhield.yaml").write_text("exclusions:\n  paths: ['**']\n")
+    assert runner.invoke(app, ["scan", str(tmp_path), "--no-save", "--config-ref", base]).exit_code == 1
+
+
+@pytest.mark.parametrize("ref", ["no-such-ref", "--output=x", ""])
+def test_config_ref_errors_never_fall_back(tmp_path, fake_registry, ref):
+    fake_registry(FakeScanner())
+    _repo_whose_change_hides_findings(tmp_path)
+    r = runner.invoke(app, ["scan", str(tmp_path), "--no-save", f"--config-ref={ref}"])
+    assert r.exit_code == 2 and "cannot read policy" in r.output
+
+
+def test_config_ref_rejects_invalid_policy_and_config_combination(tmp_path, fake_registry):
+    fake_registry(FakeScanner())
+    base = _repo_whose_change_hides_findings(tmp_path)
+    cfg = tmp_path / ".reposhield.yaml"
+    args = ["scan", str(tmp_path), "--no-save", "--config-ref"]
+    r = runner.invoke(app, [*args, base, "--config", str(cfg)])
+    assert r.exit_code == 2 and "not both" in r.output
+    cfg.write_text("policy: {fail_on_severity: NOPE}\n")
+    git(tmp_path, "commit", "-qam", "broken")
+    r = runner.invoke(app, [*args, "HEAD"])
+    assert r.exit_code == 2 and "Invalid RepoShield configuration" in r.output

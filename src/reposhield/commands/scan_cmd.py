@@ -12,6 +12,7 @@ from reposhield.commands.common import (
     console,
     err_console,
     fail,
+    load_config_at_ref_or_exit,
     load_config_or_exit,
 )
 from reposhield.core.engine.orchestrator import run_scan
@@ -64,6 +65,7 @@ def scan(
     code: bool = typer.Option(False, "--code", help="Run static code analysis."),
     configuration: bool = typer.Option(False, "--configuration", help="Run configuration scanning."),
     config: Path | None = typer.Option(None, "--config", help="Path to a RepoShield config file."),
+    config_ref: str | None = typer.Option(None, "--config-ref", help="Read .reposhield.yaml from this Git commit or branch instead of the scanned files. Use the base commit in CI."),
     fmt: OutputFormat = typer.Option(OutputFormat.terminal, "--format", help="Output format."),
     output: Path | None = typer.Option(None, "--output", "-o", help="Also write the report to this file (HTML with --format html, otherwise JSON)."),
     no_evidence: bool = typer.Option(False, "--no-evidence", help="Omit code excerpts from HTML output."),
@@ -73,10 +75,12 @@ def scan(
     root = path.resolve()
     if not root.is_dir():
         raise fail(f"not a directory: {root}")
+    if config is not None and config_ref is not None:
+        raise fail("use --config or --config-ref, not both")
     try:
         if staged:
             root = find_repo_root(root)
-        cfg = load_config_or_exit(root, config)
+        cfg = load_config_or_exit(root, config) if config_ref is None else load_config_at_ref_or_exit(root, config_ref)
         modules = _select_modules(secrets, dependencies, code, configuration, cfg)
         if not modules:
             raise fail("all scanner modules are disabled; nothing to scan")

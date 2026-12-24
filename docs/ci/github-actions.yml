@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4   # pin to a full commit SHA in your repository
+        with:
+          fetch-depth: 0   # the base commit must be available for --config-ref
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -20,7 +22,10 @@ jobs:
           pip install reposhield semgrep
           # Install gitleaks and osv-scanner from their official release pages (pin versions, verify checksums)
       - name: Scan
-        run: reposhield scan --format json --output reposhield-report.json
+        env:
+          # Policy comes from the base commit, so a pull request cannot relax its own checks.
+          CONFIG_REF: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: reposhield scan --config-ref "$CONFIG_REF" --format json --output reposhield-report.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

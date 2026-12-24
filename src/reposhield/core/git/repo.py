@@ -10,7 +10,6 @@ from pathlib import Path
 from reposhield.core.security.paths import UnsafePathError, resolve_inside, safe_relative_path
 from reposhield.core.security.process import CommandError, run_command
 
-
 _SUBMODULE_MODE = "160000"
 
 
@@ -44,6 +43,22 @@ def staged_files(root: Path) -> list[str]:
     fields = out.decode("utf-8", "replace").split("\0")
     # Each entry is two fields: ":<old mode> <new mode> <old id> <new id> <status>" and the path.
     return [path for meta, path in zip(fields[::2], fields[1::2]) if meta.split()[1] != _SUBMODULE_MODE]
+
+
+def read_first_file_at(root: Path, ref: str, names: list[str]) -> str | None:
+    """Text of the first of ``names`` that exists at commit ``ref``, or None if there is none.
+
+    ``root`` must be the repository's top-level directory. An unknown ref raises GitError.
+    """
+    if not ref or ref.startswith("-"):  # never let a ref be parsed as a git option
+        raise GitError(f"invalid ref {ref!r}")
+    try:
+        commit = _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").decode().strip()
+    except GitError as err:
+        raise GitError(f"unknown ref {ref!r}; fetch it first (CI checkouts are often shallow)") from err
+    present = _git(root, "ls-tree", "--name-only", "-z", commit, "--", *names).decode("utf-8", "replace").split("\0")
+    name = next((n for n in names if n in present), None)
+    return None if name is None else _git(root, "show", f"{commit}:{name}").decode("utf-8", "replace")
 
 
 def head_info(root: Path) -> tuple[str | None, str | None]:

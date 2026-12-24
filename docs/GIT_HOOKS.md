@@ -25,3 +25,4 @@ exceptions:
 ```
 
 Review changes to `.reposhield.yaml` like code (for example with CODEOWNERS): anyone who can edit it can add exceptions.
+In CI, `reposhield scan --config-ref <base commit>` stops a change from using its own edited policy.
