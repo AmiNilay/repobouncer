@@ -1,0 +1,40 @@
+# Scanners, policy and security design
+
+## Scanners
+**Secrets (Gitleaks).** Runs with a RepoShield-generated config, so a scanned repo's `.gitleaks.toml`, `.gitleaksignore` and inline
+`gitleaks:allow` comments cannot hide secrets; use auditable `exceptions` in `.reposhield.yaml` instead. Adds custom
+rules for database connection-string passwords and hardcoded password assignments. Provider tokens and private keys are
+CRITICAL/confirmed; heuristic rules (`generic-api-key`, `jwt`, `hardcoded-password-assignment`) are *potential* and do
+not block. Secrets are redacted before they enter any finding, report or log. Gitleaks' own defaults skip some paths
+(`node_modules`, vendored code, images).
+
+**Dependencies (OSV-Scanner).** `requirements*.txt`, `pyproject.toml` (exact `==` pins), `package-lock.json`,
+`pnpm-lock.yaml`, `yarn.lock` (also `poetry.lock`, `Pipfile.lock`, `uv.lock`). `package.json` alone cannot be checked, so a
+missing lockfile is reported as an INFO notice. **Privacy:** package names and versions (never source) are sent to
+osv.dev (and deps.dev for transitive resolution). Severity comes only from advisory data (CVSS bands, else the advisory's
+label, else *unknown* = INFO); fixed versions appear only when the advisory lists them. A scanned repo's
+`osv-scanner.toml` is ignored, so it cannot hide vulnerabilities; use `exceptions` in `.reposhield.yaml` instead.
+
+**Static analysis (Semgrep).** Registry packs from `scanners.semgrep_rulesets` (only `p/` and `r/` ids accepted).
+`--metrics=off`; source is never uploaded. Repo `.gitignore`/`.semgrepignore` files and inline `nosemgrep` comments are ignored so they cannot hide code.
+ERROR=HIGH (CRITICAL when impact and confidence are both HIGH), WARNING=MEDIUM, INFO=LOW; only HIGH-confidence rules are
+*confirmed*. Non-security (best-practice) rules are dropped.
+
+**Configuration (native, offline).** Dockerfiles, Compose files, `.env` (templates skipped), GitHub Actions
+(pwn-request, script injection, pipe-to-shell, unpinned actions, write-all), `.npmrc`, disabled TLS verification.
+Nothing from the scanned repo is executed.
+
+## Policy and exceptions
+`.reposhield.yaml` sets `fail_on_severity`, `block_on_secrets`, `block_on_critical_sast`, `max_allowed_findings`, path
+and rule exclusions, scanner toggles and timeouts. Only **confirmed** findings block. `exceptions` entries require a
+`reason` and `approved_by`, may expire, and every applied exception appears in the report.
+
+By default the policy is read from the scanned folder, so a change could relax its own checks. In CI, pass
+`--config-ref <base commit>` to read it from trusted history instead (see `ci/`). Also protect the CI workflow file:
+anyone who can change it can remove the scan. See also [Git hooks and exceptions](GIT_HOOKS.md).
+
+## Security design
+No shell is ever used to run tools (argument lists only); scanned repo content is never executed; staged scans read the
+Git **index** from an isolated temp directory that is always removed; paths are checked against traversal; symlinks are
+not followed; secrets are redacted before storage or logging; HTML reports escape all values, contain no scripts and
+only link `https://` URLs.
