@@ -37,8 +37,8 @@ without a single GitHub API call. The scan binaries (Gitleaks, OSV-Scanner, Semg
 
 ### Behaviour
 * `pull_request` (opened, synchronize, reopened, ready_for_review) and `push` to the default branch trigger a scan in the
-  background. A **check run** named "RepoShield" is created `in_progress`, then completed as `failure` (policy violated),
-  `neutral` (passed but a scanner could not run: incomplete), or `success`. Any error fails the check (fail closed).
+  background. A **check run** named "RepoShield" is created `in_progress`, then completed as `failure` (policy violated,
+  or a scanner could not run so the scan is incomplete) or `success`. Any error fails the check (fail closed).
 * Results are stored like uploaded scans (history, new/resolved findings, dashboard).
 * Continuous monitoring: see `REPOSHIELD_MONITOR_INTERVAL_HOURS` in the main README.
 

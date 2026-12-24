@@ -203,7 +203,7 @@ def test_pull_request_scan_creates_failing_check_and_stores_result():
     assert str(Path(tempfile.gettempdir())) not in json.dumps(detail)  # no server paths leak
 
 
-def test_clean_scan_succeeds_and_incomplete_scan_is_neutral():
+def test_clean_scan_succeeds_and_incomplete_scan_fails():
     gh = FakeGitHub()
     client, _, _ = make_env(gh, scanners=lambda m: [FakeScanner()])
     send(client, "pull_request", pr_payload())
@@ -212,7 +212,7 @@ def test_clean_scan_succeeds_and_incomplete_scan_is_neutral():
     gh2 = FakeGitHub()
     client2, _, _ = make_env(gh2, scanners=lambda m: [FakeScanner("osv", unavailable=True)])
     send(client2, "pull_request", pr_payload())
-    assert gh2.completed["conclusion"] == "neutral" and "did not run" in gh2.completed["output"]["summary"]
+    assert gh2.completed["conclusion"] == "failure" and "did not run" in gh2.completed["output"]["summary"]
 
 
 def test_push_to_default_branch_scans_but_other_branches_do_not():
@@ -310,7 +310,7 @@ def test_scanner_crash_is_reported_not_swallowed():
     gh = FakeGitHub()
     client, _, _ = make_env(gh, scanners=lambda m: [FakeScanner("boom", crash=True)])
     send(client, "pull_request", pr_payload())
-    assert gh.completed["conclusion"] == "neutral" and "boom" in gh.completed["output"]["summary"]
+    assert gh.completed["conclusion"] == "failure" and "boom" in gh.completed["output"]["summary"]
 
 
 def test_github_outage_before_check_creation_does_not_crash_the_webhook():

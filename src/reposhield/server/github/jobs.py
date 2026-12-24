@@ -99,7 +99,8 @@ def build_summary(report: SecurityReport, scan: Scan, settings: Settings, note: 
     if not report.policy_passed:
         conclusion, title = "failure", f"{len(report.policy_failure_reasons)} policy violation(s)"
     elif incomplete:
-        conclusion, title = "neutral", "Scan incomplete: some scanners did not run"
+        # GitHub lets a "neutral" check satisfy a required status check, so an unfinished scan must fail.
+        conclusion, title = "failure", "Scan incomplete: some scanners did not run"
     else:
         conclusion, title = "success", "No blocking findings"
     lines = [
