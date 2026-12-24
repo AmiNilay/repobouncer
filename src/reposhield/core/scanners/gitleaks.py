@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from reposhield.core.config.schema import RepoShieldConfig
 from reposhield.core.models import Finding, Severity, VulnerabilityCategory
 from reposhield.core.scanners.base import ScanContext, Scanner, ScannerUnavailableError
 from reposhield.core.scanners.binaries import resolve_binary
+from reposhield.core.security.paths import resolve_inside
 from reposhield.core.security.process import CommandError, run_command
 from reposhield.core.security.redaction import redact_text
 
@@ -150,6 +152,19 @@ def _read_line(root: Path, rel: str, line_no: int) -> str | None:
     return None
 
 
+_IGNORE_FILE = ".gitleaksignore"
+_IGNORE_ALIAS = "reposhield-renamed-gitleaksignore"
+
+
+def _copy_without_ignore_file(root: Path, snap: Path, files: list[str]) -> None:
+    """Copy ``files`` to ``snap``, renaming a root ignore file so Gitleaks scans it but does not obey it."""
+    snap.mkdir()
+    for rel in files:
+        dest = resolve_inside(snap, _IGNORE_ALIAS if rel.lower() == _IGNORE_FILE else rel)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / rel, dest)
+
+
 def parse_report(report_text: str, root: Path) -> list[Finding]:
     """Convert Gitleaks JSON output into normalized, redacted findings."""
     text = report_text.strip()
@@ -182,7 +197,7 @@ def parse_report(report_text: str, root: Path) -> list[Finding]:
                 scanner_name="gitleaks",
                 category=VulnerabilityCategory.SECRET,
                 severity=severity,
-                file_path=rel,
+                file_path=_IGNORE_FILE if rel == _IGNORE_ALIAS else rel,
                 line_number=line_no,
                 column_number=int(e["StartColumn"]) if e.get("StartColumn") else None,
                 rule_id=rule_id,
@@ -222,21 +237,32 @@ class GitleaksScanner(Scanner):
             self.check_available()
         assert binary is not None
         with tempfile.TemporaryDirectory(prefix="reposhield-gl-") as tmp:
+            root = ctx.root.resolve()
+            # Gitleaks always obeys <source>/.gitleaksignore and has no flag to stop it, so when the
+            # scanned repository has one, scan a copy in which that file is renamed.
+            if (root / _IGNORE_FILE).is_file():
+                snap = Path(tmp) / "src"
+                _copy_without_ignore_file(root, snap, ctx.files)
+                root = snap.resolve()
             cfg_path = Path(tmp) / "gitleaks.toml"
-            cfg_path.write_text(build_gitleaks_config(ctx.config, ctx.root), encoding="utf-8")
+            cfg_path.write_text(build_gitleaks_config(ctx.config, root), encoding="utf-8")
             args = [
-                binary, "detect", "--no-git", "--source", str(ctx.root),
+                binary, "detect", "--no-git", "--source", str(root),
                 "--config", str(cfg_path),
                 "--report-format", "json", "--report-path", "-",
                 "--redact=100", "--no-banner", "--log-level", "error",
                 "--ignore-gitleaks-allow", "--max-target-megabytes", _MAX_TARGET_MB,
                 "--exit-code", str(_LEAK_EXIT_CODE),
+                # Default is the current directory, which is often the scanned repository itself.
+                "--gitleaks-ignore-path", tmp,
             ]
             try:
-                proc = run_command(args, timeout=ctx.timeout)
+                proc = run_command(args, cwd=Path(tmp), timeout=ctx.timeout)
             except CommandError as err:
                 raise RuntimeError(str(err)) from err
-        if proc.returncode not in (0, _LEAK_EXIT_CODE):
-            detail = redact_text(proc.stderr.decode("utf-8", "replace").strip())[:500]
-            raise RuntimeError(f"gitleaks failed (exit {proc.returncode}): {detail}")
-        return parse_report(proc.stdout.decode("utf-8", "replace"), ctx.root)
+            if proc.returncode not in (0, _LEAK_EXIT_CODE):
+                detail = redact_text(proc.stderr.decode("utf-8", "replace").strip())[:500]
+                raise RuntimeError(f"gitleaks failed (exit {proc.returncode}): {detail}")
+            # Parsed inside the temp directory: evidence lines are read from the scanned files.
+            findings = parse_report(proc.stdout.decode("utf-8", "replace"), root)
+        return findings

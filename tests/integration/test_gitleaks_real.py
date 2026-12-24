@@ -1,6 +1,7 @@
 """Integration tests against the real Gitleaks binary (skipped when not installed)."""
 import json
 
+import pytest
 from typer.testing import CliRunner
 
 from reposhield.core.config.schema import RepoShieldConfig
@@ -104,3 +105,30 @@ def test_cli_secrets_flag_end_to_end(tmp_path, gitleaks_binary, monkeypatch):
     write_tree(tmp_path / "clean", safe_files())
     r = CliRunner().invoke(app, ["scan", str(tmp_path / "clean"), "--secrets", "--no-save"])
     assert r.exit_code == 0 and "PASSED" in r.stdout
+
+
+def _ignore_line(path):
+    return f"{path.resolve().as_posix()}:github-pat:1\n"
+
+
+@pytest.mark.parametrize("name", [".gitleaksignore", ".GitleaksIgnore"])
+def test_scanned_repo_gitleaksignore_cannot_hide_secrets(tmp_path, gitleaks_binary, name):
+    write_tree(tmp_path, {"svc/app.py": f'T = "{fake_github_pat()}"\n'})
+    (tmp_path / name).write_text(_ignore_line(tmp_path / "svc/app.py"), encoding="utf-8")
+    rep = _scan(tmp_path, gitleaks_binary)
+    assert [(f.file_path, f.line_number) for f in rep.findings] == [("svc/app.py", 1)]
+    assert "github_pat" not in rep.findings[0].evidence and rep.findings[0].evidence
+    assert not rep.policy_passed
+
+
+def test_gitleaksignore_in_working_directory_cannot_hide_secrets(tmp_path, gitleaks_binary, monkeypatch):
+    repo, elsewhere = tmp_path / "repo", tmp_path / "cwd"
+    write_tree(repo, {"app.py": f'T = "{fake_github_pat()}"\n'})
+    write_tree(elsewhere, {".gitleaksignore": _ignore_line(repo / "app.py")})
+    monkeypatch.chdir(elsewhere)
+    assert [f.file_path for f in _scan(repo, gitleaks_binary).findings] == ["app.py"]
+
+
+def test_secret_inside_gitleaksignore_is_still_reported(tmp_path, gitleaks_binary):
+    write_tree(tmp_path, {".gitleaksignore": f"# {fake_github_pat()}\n"})
+    assert [f.file_path for f in _scan(tmp_path, gitleaks_binary).findings] == [".gitleaksignore"]

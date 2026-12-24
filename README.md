@@ -36,7 +36,7 @@ never silently treated as clean.
 Exit codes: `0` clean, `1` policy failed (blocking findings), `2` error or incomplete scan.
 
 ## Scanners
-**Secrets (Gitleaks).** Runs with a RepoShield-generated config, so a scanned repo's `.gitleaks.toml` and inline
+**Secrets (Gitleaks).** Runs with a RepoShield-generated config, so a scanned repo's `.gitleaks.toml`, `.gitleaksignore` and inline
 `gitleaks:allow` comments cannot hide secrets; use auditable `exceptions` in `.reposhield.yaml` instead. Adds custom
 rules for database connection-string passwords and hardcoded password assignments. Provider tokens and private keys are
 CRITICAL/confirmed; heuristic rules (`generic-api-key`, `jwt`, `hardcoded-password-assignment`) are *potential* and do
