@@ -15,7 +15,7 @@ from reposhield.commands.common import (
     load_config_at_ref_or_exit,
     load_config_or_exit,
 )
-from reposhield.core.engine.orchestrator import run_scan
+from reposhield.core.engine.orchestrator import run_history_scan, run_scan
 from reposhield.core.git.repo import GitError, find_repo_root
 from reposhield.core.models import SecurityReport
 from reposhield.core.reporting.html_report import render_html
@@ -60,6 +60,7 @@ def exit_code_for(report: SecurityReport) -> int:
 def scan(
     path: Path = typer.Argument(Path("."), help="Directory to scan."),
     staged: bool = typer.Option(False, "--staged", help="Scan the staged (index) content of Git files."),
+    history: bool = typer.Option(False, "--history", help="Look for secrets in all past commits instead of the current files."),
     secrets: bool = typer.Option(False, "--secrets", help="Run secret detection."),
     dependencies: bool = typer.Option(False, "--dependencies", help="Run dependency scanning."),
     code: bool = typer.Option(False, "--code", help="Run static code analysis."),
@@ -77,14 +78,19 @@ def scan(
         raise fail(f"not a directory: {root}")
     if config is not None and config_ref is not None:
         raise fail("use --config or --config-ref, not both")
+    if history and (staged or dependencies or code or configuration):
+        raise fail("--history only looks for secrets; do not combine it with --staged or another check")
     try:
-        if staged:
+        if staged or history:
             root = find_repo_root(root)
         cfg = load_config_or_exit(root, config) if config_ref is None else load_config_at_ref_or_exit(root, config_ref)
-        modules = _select_modules(secrets, dependencies, code, configuration, cfg)
-        if not modules:
-            raise fail("all scanner modules are disabled; nothing to scan")
-        report = run_scan(root, cfg, modules, staged=staged)
+        if history:
+            report = run_history_scan(root, cfg)
+        else:
+            modules = _select_modules(secrets, dependencies, code, configuration, cfg)
+            if not modules:
+                raise fail("all scanner modules are disabled; nothing to scan")
+            report = run_scan(root, cfg, modules, staged=staged)
     except GitError as err:
         raise fail(f"git: {err}") from err
 
@@ -96,7 +102,7 @@ def scan(
     else:
         render_report(console, report)
 
-    to_write = [p for p in (output, None if (no_save or staged) else root / LAST_SCAN) if p]
+    to_write = [p for p in (output, None if (no_save or staged or history) else root / LAST_SCAN) if p]
     for target in to_write:
         try:
             if fmt is OutputFormat.html and target == output:

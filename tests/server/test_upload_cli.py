@@ -115,3 +115,11 @@ def test_upload_does_not_forward_the_token_through_a_redirect(tmp_path, monkeypa
         httpd.server_close()
     assert r.exit_code == 2 and "HTTP 302" in r.output
     assert [p for p, _ in seen] == ["/api/v1/repos/1/scans"]
+
+
+def test_history_reports_are_not_uploaded(live_server, tmp_path, monkeypatch):
+    # They would be compared with normal scans and make current findings look resolved.
+    path = write_json_report(SecurityReport(target_path=".", history=True), tmp_path / "h.json")
+    monkeypatch.setenv("REPOSHIELD_TOKEN", "rs_x")
+    r = CliRunner().invoke(cli, ["upload", "--repo-id", "1", "--server", live_server, "-i", str(path)])
+    assert r.exit_code == 2 and "history" in r.output

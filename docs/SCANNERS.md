@@ -8,6 +8,13 @@ CRITICAL/confirmed; heuristic rules (`generic-api-key`, `jwt`, `hardcoded-passwo
 not block. Secrets are redacted before they enter any finding, report or log. Gitleaks' own defaults skip some paths
 (`node_modules`, vendored code, images).
 
+**Secrets in Git history (Gitleaks).** `reposhield scan --history` reads every commit on every branch and tag, so it finds
+secrets that were later changed or deleted. Each finding names the commit and date, but not the author. The same exclusions,
+exceptions and policy apply. The project's `.gitleaksignore`, `.gitleaks.toml`, `.gitattributes` and `gitleaks:allow` comments
+cannot hide anything. A shallow clone, or history that Git cannot fully read, is reported as incomplete (exit code 2). Merge
+commits are not compared with their parents, so a secret typed only while resolving a merge conflict is not found here. For a
+long history, raise `scanners.scanner_timeout_seconds`. History reports cannot be uploaded to the server.
+
 **Dependencies (OSV-Scanner).** `requirements*.txt`, `pyproject.toml` (exact `==` pins), `package-lock.json`,
 `pnpm-lock.yaml`, `yarn.lock` (also `poetry.lock`, `Pipfile.lock`, `uv.lock`). `package.json` alone cannot be checked, so a
 missing lockfile is reported as an INFO notice. **Privacy:** package names and versions (never source) are sent to

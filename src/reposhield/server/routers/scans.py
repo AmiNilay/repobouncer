@@ -59,6 +59,8 @@ def upload_scan(repo_id: int, report: SecurityReport, request: Request, user: Us
     if not allowed:
         raise HTTPException(429, "Too many uploads", headers={"Retry-After": str(retry)})
     repo = owned_repo(repo_id, user, db)
+    if report.history:
+        raise HTTPException(422, "Git history reports cannot be stored; upload a scan of the current files")
     try:
         scan = ingest_report(db, repo, report, max_findings=settings.max_findings_per_scan)
     except TooManyFindingsError as err:

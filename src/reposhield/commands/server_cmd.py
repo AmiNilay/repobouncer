@@ -64,9 +64,12 @@ def upload(
         raise fail("refusing to send a token to this address: use https:// without a username "
                    "(plain http is only allowed for localhost)")
     try:
-        data = read_json_report(input_path).to_dict()
+        report = read_json_report(input_path)
     except ReportFormatError as err:
         raise fail(f"{err}. Run `reposhield scan` first.") from err
+    if report.history:
+        raise fail("Git history reports cannot be uploaded; the server only tracks scans of current files")
+    data = report.to_dict()
     req = urllib.request.Request(
         f"{server.rstrip('/')}/api/v1/repos/{repo_id}/scans",
         data=json.dumps(data).encode(), method="POST",

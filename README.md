@@ -78,6 +78,7 @@ reposhield install-hooks   # adds the Git pre-commit hook
 | `reposhield scan --staged` | Scan only what is staged in Git |
 | `reposhield scan --secrets` | Run one check. Also `--dependencies`, `--code` and `--configuration` |
 | `reposhield scan --format html -o report.html` | Save a report you can open in a browser. `json` works too |
+| `reposhield scan --history` | Look for secrets in all past commits, including deleted files |
 | `reposhield scan --config-ref REF` | Read the settings from a trusted commit. Use this in CI |
 | `reposhield report` | Show the last full scan again |
 | `reposhield uninstall-hooks` | Remove the Git hook |
@@ -120,7 +121,8 @@ base commit, so a pull request can't relax its own checks.
 - **Prove your code is safe.** A clean scan can still miss problems. In our small [benchmark](docs/BENCHMARKS.md), the code
   check found 8 of 13 planted vulnerabilities.
 - **Fix anything for you.** It suggests a fix, and you make the change.
-- **Search your Git history.** It checks the files as they are now.
+- **Search your Git history automatically.** A normal scan checks the files as they are now. Run `reposhield scan --history` to
+  look for old secrets.
 - **Force anyone to use it.** `git commit --no-verify` skips the hook.
 - **Protect its own settings.** Anyone who can edit `.reposhield.yaml` can add exceptions, so review changes to it like code.
 

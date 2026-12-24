@@ -11,6 +11,7 @@ from reposhield.core.engine.targets import collect_files
 from reposhield.core.git import repo as gitrepo
 from reposhield.core.models import Finding, ScanSummary, SecurityReport
 from reposhield.core.scanners.base import ScanContext, Scanner, ScannerUnavailableError
+from reposhield.core.scanners.gitleaks import GitleaksHistoryScanner
 from reposhield.core.scanners.registry import get_scanners
 
 
@@ -65,18 +66,55 @@ def run_scan(
         files = collect_files(root, config)
         raw, ran, failed = _execute(selected, root, files, config)
 
+    return _build_report(
+        root, config, raw, ran, failed, start,
+        commit_hash=commit, branch=branch, staged_only=staged, files_scanned=len(files),
+    )
+
+
+def run_history_scan(
+    path: Path, config: RepoShieldConfig, *, scanners: list[Scanner] | None = None
+) -> SecurityReport:
+    """Look for secrets in every past commit of the repository containing ``path``."""
+    start = time.monotonic()
+    root = gitrepo.find_repo_root(path)
+    commit, branch = gitrepo.head_info(root)
+    commits = gitrepo.commit_count(root)
+    selected: list[Scanner] = scanners if scanners is not None else [GitleaksHistoryScanner()]
+    raw, ran, failed = _execute(selected, root, [], config)
+    report = _build_report(root, config, raw, ran, failed, start, commit_hash=commit, branch=branch, history=True)
+    report.summary.commits_scanned = commits if ran else 0
+    return report
+
+
+def _build_report(
+    root: Path,
+    config: RepoShieldConfig,
+    raw: list[Finding],
+    ran: list[str],
+    failed: dict[str, str],
+    start: float,
+    *,
+    commit_hash: str | None,
+    branch: str | None,
+    staged_only: bool = False,
+    history: bool = False,
+    files_scanned: int = 0,
+) -> SecurityReport:
+    """Apply exclusions, exceptions and policy to raw findings."""
     findings, audit, exception_warnings = apply_exceptions(filter_findings(raw, config), config)
     findings.sort(key=lambda f: (-f.severity.level, f.file_path, f.line_number or 0))
     passed, reasons = evaluate_policy(findings, config)
     return SecurityReport(
         target_path=str(root),
-        commit_hash=commit,
+        commit_hash=commit_hash,
         branch=branch,
-        staged_only=staged,
+        staged_only=staged_only,
+        history=history,
         findings=findings,
         summary=ScanSummary.from_findings(
             findings,
-            files_scanned=len(files),
+            files_scanned=files_scanned,
             scanners_run=ran,
             scanners_failed=failed,
             duration_seconds=round(time.monotonic() - start, 3),

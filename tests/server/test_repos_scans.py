@@ -155,3 +155,9 @@ def test_cors_disabled_by_default_and_restricted_when_set(client):
     bad = c.options("/api/v1/me", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})
     assert ok.headers.get("access-control-allow-origin") == "https://dash.example"
     assert "access-control-allow-origin" not in bad.headers
+
+
+def test_history_report_is_rejected(client, alice):
+    repo = new_repo(client, alice)
+    r = client.post(f"/api/v1/repos/{repo['id']}/scans", json=report([]) | {"history": True}, headers=alice)
+    assert r.status_code == 422 and "history" in r.json()["error"]

@@ -38,8 +38,11 @@ def render_report(console: Console, report: SecurityReport) -> None:
         _render_finding(console, f)
 
     table = Table(title="Scan summary", show_header=False)
-    table.add_row("Target", escape(report.target_path) + (" (staged files)" if report.staged_only else ""))
-    table.add_row("Files scanned", str(s.files_scanned))
+    table.add_row("Target", escape(report.target_path) + (" (staged files)" if report.staged_only else " (Git history)" if report.history else ""))
+    if report.history:
+        table.add_row("Commits scanned", str(s.commits_scanned or 0))
+    else:
+        table.add_row("Files scanned", str(s.files_scanned))
     table.add_row(
         "Findings",
         f"{s.total_findings}  (critical {s.critical_count}, high {s.high_count}, "

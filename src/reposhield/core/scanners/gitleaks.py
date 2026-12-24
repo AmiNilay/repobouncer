@@ -10,6 +10,7 @@ Security decisions:
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -17,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from reposhield.core.config.schema import RepoShieldConfig
+from reposhield.core.git import repo as gitrepo
 from reposhield.core.models import Finding, Severity, VulnerabilityCategory
 from reposhield.core.scanners.base import ScanContext, Scanner, ScannerUnavailableError
 from reposhield.core.scanners.binaries import resolve_binary
@@ -43,6 +45,11 @@ REMEDIATION = (
     "Remove the credential from the code, rotate/revoke it (assume it is compromised if it was "
     "ever pushed), and load it from an environment variable or a secret manager. "
     "If it is already in Git history, history must be rewritten as well."
+)
+
+HISTORY_REMEDIATION = (
+    "Revoke or rotate this credential first: anyone with a copy of the repository can still read it, even if "
+    "the file was changed or deleted later. Rewriting history is optional once the credential no longer works."
 )
 
 
@@ -100,9 +107,9 @@ def _glob_to_re(glob: str) -> str:
     return "".join(out)
 
 
-def exclusion_regexes(config: RepoShieldConfig, root: Path) -> list[str]:
-    """Translate exclusion globs to RE2 regexes anchored at the scan root."""
-    base = "^" + _re_quote(root.resolve().as_posix().rstrip("/")) + "/"
+def exclusion_regexes(config: RepoShieldConfig, root: Path | None) -> list[str]:
+    """Translate exclusion globs to RE2 regexes anchored at the scan root (None: paths are repo-relative)."""
+    base = "^" if root is None else "^" + _re_quote(root.resolve().as_posix().rstrip("/")) + "/"
     regexes: list[str] = []
     for pat in config.exclusions.paths:
         pat = pat.replace("\\", "/")
@@ -117,7 +124,7 @@ def exclusion_regexes(config: RepoShieldConfig, root: Path) -> list[str]:
     return regexes
 
 
-def build_gitleaks_config(config: RepoShieldConfig, root: Path) -> str:
+def build_gitleaks_config(config: RepoShieldConfig, root: Path | None) -> str:
     """TOML: default Gitleaks rules plus RepoShield path exclusions."""
     lines = ["[extend]", "useDefault = true", ""]
     regexes = exclusion_regexes(config, root)
@@ -165,8 +172,7 @@ def _copy_without_ignore_file(root: Path, snap: Path, files: list[str]) -> None:
         shutil.copyfile(root / rel, dest)
 
 
-def parse_report(report_text: str, root: Path) -> list[Finding]:
-    """Convert Gitleaks JSON output into normalized, redacted findings."""
+def _load_entries(report_text: str) -> list[dict[str, Any]]:
     text = report_text.strip()
     if not text:
         return []
@@ -176,7 +182,40 @@ def parse_report(report_text: str, root: Path) -> list[Finding]:
         raise ValueError(f"gitleaks produced invalid JSON: {err}") from err
     if not isinstance(entries, list):
         raise ValueError("gitleaks produced an unexpected report shape")
+    return entries
 
+
+def parse_history_report(report_text: str) -> list[Finding]:
+    """Convert Gitleaks output for past commits into findings. Author names and emails are not kept."""
+    findings: list[Finding] = []
+    for e in _load_entries(report_text):
+        rule_id = str(e.get("RuleID") or "unknown")
+        severity, confirmed = classify(rule_id)
+        commit, day = str(e.get("Commit") or ""), str(e.get("Date") or "")[:10]
+        description = str(e.get("Description") or f"Potential secret detected by rule {rule_id}.")
+        findings.append(
+            Finding(
+                scanner_name="gitleaks",
+                category=VulnerabilityCategory.SECRET,
+                severity=severity,
+                file_path=str(e.get("File") or "unknown"),
+                line_number=int(e.get("StartLine") or 0) or None,
+                rule_id=rule_id,
+                description=f"{description} Added in commit {commit[:12]} on {day}.",
+                # Gitleaks ran with --redact=100, so the match no longer contains the secret.
+                evidence=redact_text(str(e.get("Match") or "").strip())[:_MAX_EVIDENCE_CHARS],
+                remediation=HISTORY_REMEDIATION,
+                reference_links=["https://github.com/gitleaks/gitleaks"],
+                confirmed=confirmed,
+                metadata={"entropy": e.get("Entropy"), "tags": e.get("Tags") or [], "commit": commit, "date": day},
+            )
+        )
+    return findings
+
+
+def parse_report(report_text: str, root: Path) -> list[Finding]:
+    """Convert Gitleaks JSON output into normalized, redacted findings."""
+    entries = _load_entries(report_text)
     root_resolved = root.resolve()
     findings: list[Finding] = []
     for e in entries:
@@ -266,3 +305,55 @@ class GitleaksScanner(Scanner):
             # Parsed inside the temp directory: evidence lines are read from the scanned files.
             findings = parse_report(proc.stdout.decode("utf-8", "replace"), root)
         return findings
+
+
+class GitleaksHistoryScanner(GitleaksScanner):
+    """Scans every commit on every branch and tag instead of the current files.
+
+    Merge commits are not compared with their parents, so a secret typed only while resolving a merge
+    conflict is not seen here (the normal scan sees it while it is still in the files).
+    """
+
+    name = "gitleaks-history"
+
+    def scan(self, ctx: ScanContext) -> list[Finding]:
+        binary = self._resolve_binary()
+        if binary is None:
+            self.check_available()
+        assert binary is not None
+        if gitrepo.is_shallow(ctx.root):
+            raise ScannerUnavailableError(
+                "this is a shallow clone, so older commits are missing. Run `git fetch --unshallow` first "
+                "(in GitHub Actions, set fetch-depth: 0)"
+            )
+        if gitrepo.commit_count(ctx.root) == 0:
+            return []
+        # Personal diff settings would change the diff format that Gitleaks parses.
+        settings = {"diff.noprefix": "false", "diff.mnemonicPrefix": "false"}
+        first = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+        env = {"GIT_CONFIG_COUNT": str(first + len(settings))}
+        for i, (key, value) in enumerate(settings.items(), start=first):
+            env |= {f"GIT_CONFIG_KEY_{i}": key, f"GIT_CONFIG_VALUE_{i}": value}
+        with tempfile.TemporaryDirectory(prefix="reposhield-gl-") as tmp:
+            cfg_path = Path(tmp) / "gitleaks.toml"
+            cfg_path.write_text(build_gitleaks_config(ctx.config, None), encoding="utf-8")
+            args = [
+                # The Git directory, not the working tree: from there, the project's own .gitleaksignore (which
+                # hides findings) and .gitattributes (which can hide files from diffs) are never read.
+                binary, "git", str(gitrepo.common_git_dir(ctx.root)),
+                "--config", str(cfg_path),
+                "--report-format", "json", "--report-path", "-",
+                "--redact=100", "--no-banner", "--log-level", "error",
+                "--ignore-gitleaks-allow", "--max-target-megabytes", _MAX_TARGET_MB,
+                "--exit-code", str(_LEAK_EXIT_CODE),
+                "--gitleaks-ignore-path", tmp,
+            ]
+            try:
+                proc = run_command(args, cwd=Path(tmp), timeout=ctx.timeout, env=env)
+            except CommandError as err:
+                raise RuntimeError(f"{err}. For a long history, raise scanners.scanner_timeout_seconds") from err
+        # If Git fails part-way, Gitleaks still exits 0 with an empty report: only stderr shows the problem.
+        errors = redact_text(proc.stderr.decode("utf-8", "replace").strip())
+        if errors or proc.returncode not in (0, _LEAK_EXIT_CODE):
+            raise RuntimeError(f"gitleaks could not read the whole history (exit {proc.returncode}): {errors[:500]}")
+        return parse_history_report(proc.stdout.decode("utf-8", "replace"))

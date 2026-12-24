@@ -61,6 +61,21 @@ def read_first_file_at(root: Path, ref: str, names: list[str]) -> str | None:
     return None if name is None else _git(root, "show", f"{commit}:{name}").decode("utf-8", "replace")
 
 
+def common_git_dir(root: Path) -> Path:
+    """Absolute path of the repository's Git directory (shared by all linked worktrees)."""
+    out = _git(root, "rev-parse", "--git-common-dir").decode("utf-8", "replace").strip()
+    return (root / out).resolve()
+
+
+def commit_count(root: Path) -> int:
+    """Number of commits reachable from any branch, tag or other ref."""
+    return int(_git(root, "rev-list", "--all", "--count"))
+
+
+def is_shallow(root: Path) -> bool:
+    return _git(root, "rev-parse", "--is-shallow-repository").strip() == b"true"
+
+
 def head_info(root: Path) -> tuple[str | None, str | None]:
     """Return (commit hash, branch); either may be None (not a repo, no commits yet)."""
     try:

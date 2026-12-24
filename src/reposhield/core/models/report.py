@@ -26,6 +26,7 @@ class ScanSummary(BaseModel):
     configuration_count: int = 0
 
     files_scanned: int = 0
+    commits_scanned: int | None = None  # set only by history scans
     scanners_run: list[str] = Field(default_factory=list)
     scanners_failed: dict[str, str] = Field(default_factory=dict)
     duration_seconds: float = 0.0
@@ -83,6 +84,7 @@ class SecurityReport(BaseModel):
     commit_hash: str | None = None
     branch: str | None = None
     staged_only: bool = False
+    history: bool = Field(default=False, description="True if past commits were scanned instead of current files.")
     findings: list[Finding] = Field(default_factory=list)
     summary: ScanSummary = Field(default_factory=ScanSummary)
     policy_passed: bool = True

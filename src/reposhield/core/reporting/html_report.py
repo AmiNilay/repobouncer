@@ -51,7 +51,7 @@ a{color:inherit}table{border-collapse:collapse;width:100%}td,th{border-bottom:1p
 <h1>RepoShield security report</h1>
 <div class="muted mono">scan {{ report.scan_id }} &middot; {{ report.created_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC &middot;
 RepoShield {{ report.reposhield_version }}{% if report.commit_hash %} &middot; commit {{ report.commit_hash[:12] }}{% endif %}{% if report.branch %} &middot; {{ report.branch }}{% endif %}</div>
-<p>Target: <span class="mono">{{ report.target_path }}</span>{% if report.staged_only %} (staged files){% endif %}<br>
+<p>Target: <span class="mono">{{ report.target_path }}</span>{% if report.staged_only %} (staged files){% elif report.history %} (Git history){% endif %}<br>
 Policy: <span class="status {{ 'pass' if report.policy_passed else 'fail' }}">{{ 'PASSED' if report.policy_passed else 'FAILED' }}</span></p>
 {% for reason in report.policy_failure_reasons %}<div class="notice">{{ reason }}</div>{% endfor %}
 {% for name, reason in report.summary.scanners_failed.items() %}<div class="notice"><b>{{ name }} did not run:</b> {{ reason }}. Results do not cover this scanner.</div>{% endfor %}
@@ -64,7 +64,8 @@ Policy: <span class="status {{ 'pass' if report.policy_passed else 'fail' }}">{{
 <div class="stat"><b>{{ report.summary.medium_count }}</b>medium</div>
 <div class="stat"><b>{{ report.summary.low_count }}</b>low</div>
 <div class="stat"><b>{{ report.summary.info_count }}</b>info</div>
-<div class="stat"><b>{{ report.summary.files_scanned }}</b>files scanned</div>
+{% if report.history %}<div class="stat"><b>{{ report.summary.commits_scanned or 0 }}</b>commits scanned</div>
+{% else %}<div class="stat"><b>{{ report.summary.files_scanned }}</b>files scanned</div>{% endif %}
 <div class="stat"><b>{{ '%.1f'|format(report.summary.duration_seconds) }}s</b>duration</div>
 </div>
 <p class="muted">Scanners run: {{ report.summary.scanners_run|join(', ') or 'none' }}.
