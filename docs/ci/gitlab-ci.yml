@@ -7,8 +7,8 @@ reposhield:
     GIT_DEPTH: "0"   # the base commit must be available for --config-ref
   script:
     # Pin RepoShield to a commit you have reviewed by adding @<sha> after .git
-    - pip install "git+https://github.com/AmiNilay/reposhield.git" semgrep
-    # install gitleaks and osv-scanner from official releases (pin versions, verify checksums)
+    - pip install "git+https://github.com/AmiNilay/reposhield.git"
+    - reposhield setup
     # Policy comes from the base commit, so a merge request cannot relax its own checks.
     - reposhield scan --config-ref "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_SHA}" --format json --output reposhield-report.json
   artifacts:

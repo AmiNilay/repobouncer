@@ -173,8 +173,7 @@ class SemgrepScanner(Scanner):
     name = "semgrep"
     category = VulnerabilityCategory.SAST
     install_hint = (
-        "Install Semgrep (https://semgrep.dev/docs/getting-started/), e.g. `pip install semgrep` "
-        f"(on Windows use WSL/Docker if the native build fails), or set {ENV_BINARY}."
+        f"Run `reposhield setup` to install it, or set {ENV_BINARY} to the binary path."
     )
 
     def __init__(self, binary: str | None = None) -> None:

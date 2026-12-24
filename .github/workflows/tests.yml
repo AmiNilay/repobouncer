@@ -57,6 +57,30 @@ jobs:
       - name: Test
         run: pytest -q -rs
 
+  # A new user's first steps, on each system: install, set up the scanners, check, scan.
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install ".[dev]"
+      - run: reposhield setup --force
+      - run: reposhield doctor
+      - run: reposhield scan . --no-save
+      - run: pytest -q tests/security tests/unit tests/cli
+
   dashboard:
     runs-on: ubuntu-latest
     timeout-minutes: 10

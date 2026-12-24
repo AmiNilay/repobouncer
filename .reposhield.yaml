@@ -40,6 +40,10 @@ exceptions:
     path: "src/reposhield/commands/server_cmd.py"
     reason: "Upload URL is user-supplied by design; scheme/host are validated (https or localhost) before the request and the token comes from the environment"
     approved_by: project-maintainers
+  - rule_id: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+    path: "src/reposhield/core/scanners/toolbox.py"
+    reason: "`reposhield setup` only downloads from fixed https URLs in this file, and checks each download's SHA-256 before use"
+    approved_by: project-maintainers
   - rule_id: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
     path: "src/reposhield/core/git/repo.py"
     reason: "A Git hook must be executable; it is set owner-only (0o700), the least permission that works"

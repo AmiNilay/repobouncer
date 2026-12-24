@@ -9,6 +9,7 @@ from reposhield.commands.init_cmd import init
 from reposhield.commands.report_cmd import report
 from reposhield.commands.scan_cmd import scan
 from reposhield.commands.server_cmd import serve, upload
+from reposhield.commands.setup_cmd import doctor, setup
 
 app = typer.Typer(
     name="reposhield",
@@ -34,6 +35,8 @@ def main(
     """RepoShield CLI."""
 
 
+app.command("setup")(setup)
+app.command("doctor")(doctor)
 app.command("init")(init)
 app.command("scan")(scan)
 app.command("report")(report)

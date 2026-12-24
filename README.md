@@ -35,26 +35,23 @@ checks, then gives you one report and one pass or fail result. Its Git hook can 
 
 You need Python 3.10 or newer, Git and [pipx](https://pipx.pypa.io/stable/).
 
-**1. Install the scanners**
-
-```sh
-# Windows
-winget install Gitleaks.Gitleaks Google.OSVScanner
-pipx install semgrep
-
-# macOS
-brew install gitleaks osv-scanner
-pipx install semgrep
-```
-
-On Linux, download [Gitleaks](https://github.com/gitleaks/gitleaks/releases) and
-[OSV-Scanner](https://github.com/google/osv-scanner/releases), put them on your `PATH`, then run `pipx install semgrep`.
-
-**2. Install RepoShield**
+**1. Install RepoShield**
 
 ```sh
 pipx install git+https://github.com/AmiNilay/reposhield.git
 ```
+
+Use this full address. The package called `reposhield` on PyPI is a different, unrelated project.
+
+**2. Install the scanners**
+
+```sh
+reposhield setup
+```
+
+This downloads [Gitleaks](https://github.com/gitleaks/gitleaks), [OSV-Scanner](https://github.com/google/osv-scanner) and
+[Semgrep](https://semgrep.dev) into `.reposhield` in your home folder, and keeps any working ones you already have. It takes a few
+minutes. If something doesn't work, `reposhield doctor` shows what's wrong and how to fix it.
 
 **3. Scan your project**
 
@@ -74,6 +71,8 @@ reposhield install-hooks   # adds the Git pre-commit hook
 
 | Command | What it does |
 |---|---|
+| `reposhield setup` | Install the scanners |
+| `reposhield doctor` | Check that everything needed is installed and working |
 | `reposhield scan` | Scan the current folder, or the one you name |
 | `reposhield scan --staged` | Scan only what is staged in Git |
 | `reposhield scan --secrets` | Run one check. Also `--dependencies`, `--code` and `--configuration` |

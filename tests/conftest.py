@@ -52,6 +52,13 @@ def _find_semgrep() -> str | None:
     return None
 
 
+@pytest.fixture(autouse=True)
+def _no_installed_tools(monkeypatch, tmp_path_factory):
+    """Tests never see, or change, scanners the developer installed with `reposhield setup`."""
+    folder = tmp_path_factory.mktemp("tools")
+    monkeypatch.setattr("reposhield.core.scanners.toolbox.tools_dir", lambda: folder)
+
+
 @pytest.fixture(scope="session")
 def semgrep_binary() -> str:
     path = _find_semgrep()

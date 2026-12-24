@@ -123,13 +123,20 @@ exit 1
 """
 
 
+def _pre_commit_path(root: Path) -> Path:
+    hooks_dir = Path(_git(root, "rev-parse", "--git-path", "hooks").decode().strip())
+    return root / hooks_dir / "pre-commit"  # an absolute hooks_dir replaces root
+
+
+def has_reposhield_hook(root: Path) -> bool:
+    hook = _pre_commit_path(root)
+    return hook.is_file() and HOOK_MARKER in hook.read_text(encoding="utf-8", errors="replace")
+
+
 def install_pre_commit_hook(root: Path, *, force: bool = False) -> Path:
     """Install the pre-commit hook; refuse to clobber a foreign hook unless ``force``."""
-    hooks_dir = Path(_git(root, "rev-parse", "--git-path", "hooks").decode().strip())
-    if not hooks_dir.is_absolute():
-        hooks_dir = root / hooks_dir
-    hooks_dir.mkdir(parents=True, exist_ok=True)
-    hook = hooks_dir / "pre-commit"
+    hook = _pre_commit_path(root)
+    hook.parent.mkdir(parents=True, exist_ok=True)
     if hook.exists() and not force:
         existing = hook.read_text(encoding="utf-8", errors="replace")
         if HOOK_MARKER not in existing:
@@ -141,10 +148,7 @@ def install_pre_commit_hook(root: Path, *, force: bool = False) -> Path:
 
 def uninstall_pre_commit_hook(root: Path) -> bool:
     """Remove the RepoShield hook. Returns False if none exists; refuses to delete a foreign hook."""
-    hooks_dir = Path(_git(root, "rev-parse", "--git-path", "hooks").decode().strip())
-    if not hooks_dir.is_absolute():
-        hooks_dir = root / hooks_dir
-    hook = hooks_dir / "pre-commit"
+    hook = _pre_commit_path(root)
     if not hook.exists():
         return False
     if HOOK_MARKER not in hook.read_text(encoding="utf-8", errors="replace"):

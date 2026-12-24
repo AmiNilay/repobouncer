@@ -9,10 +9,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import typer
+from rich.markup import escape
 
 from reposhield.commands.common import console, fail
 from reposhield.commands.scan_cmd import LAST_SCAN
 from reposhield.core.reporting.json_report import ReportFormatError, read_json_report
+
+# Always install from the repository: the name "reposhield" on PyPI belongs to an unrelated project.
+SERVER_INSTALL = 'pipx install --force "reposhield[server] @ git+https://github.com/AmiNilay/reposhield.git"'
 
 
 def serve(
@@ -20,13 +24,13 @@ def serve(
     port: int = typer.Option(8000, "--port", min=1, max=65535),
     docs: bool = typer.Option(False, "--docs", help="Expose interactive API docs (development only)."),
 ) -> None:
-    """Run the RepoShield API server (requires `pip install reposhield[server]`)."""
+    """Run the RepoShield API server (needs the optional server packages)."""
     try:
         import uvicorn
 
         from reposhield.server.app import create_app
     except ImportError as err:
-        raise fail("the server extra is not installed: pip install 'reposhield[server]'") from err
+        raise fail(f"the server packages are not installed. Run: {escape(SERVER_INSTALL)}") from err
     if host not in ("127.0.0.1", "localhost", "::1"):
         console.print("[yellow]Warning:[/] binding to a non-local address; put the API behind TLS and a reverse proxy.")
     uvicorn.run(create_app(enable_docs=docs), host=host, port=port, log_level="info")

@@ -131,4 +131,4 @@ def test_missing_binary(monkeypatch):
     monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda _: None)
     with pytest.raises(ScannerUnavailableError) as exc:
         OsvScanner().check_available()
-    assert "OSV-Scanner" in str(exc.value)
+    assert "reposhield setup" in str(exc.value)

@@ -83,6 +83,6 @@ def test_missing_binary_is_unavailable(monkeypatch):
     monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda _: None)
     with pytest.raises(ScannerUnavailableError) as exc:
         GitleaksScanner().check_available()
-    assert "Install Gitleaks" in str(exc.value)
+    assert "reposhield setup" in str(exc.value)
     with pytest.raises(ScannerUnavailableError):
         GitleaksScanner(binary="C:/nope/gitleaks.exe").check_available()

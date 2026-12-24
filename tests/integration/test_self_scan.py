@@ -44,8 +44,9 @@ def test_policy_passes_and_exceptions_are_documented(report):
     assert report.policy_passed, report.policy_failure_reasons
     assert report.exception_warnings == []  # no expired exceptions
     assert report.exceptions_applied, "expected the documented test-credential exceptions to be exercised"
-    # Only synthetic test credentials plus the two reviewed product-code exceptions may be suppressed.
-    allowed_src = {"src/reposhield/commands/server_cmd.py", "src/reposhield/core/git/repo.py"}
+    # Only synthetic test credentials plus the three reviewed product-code exceptions may be suppressed.
+    allowed_src = {"src/reposhield/commands/server_cmd.py", "src/reposhield/core/git/repo.py",
+                   "src/reposhield/core/scanners/toolbox.py"}
     assert all(e["file"].startswith("tests/") or e["file"] in allowed_src for e in report.exceptions_applied)
     assert all(e["approved_by"] and len(e["reason"]) >= 10 for e in report.exceptions_applied)
 

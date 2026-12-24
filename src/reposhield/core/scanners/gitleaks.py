@@ -255,9 +255,7 @@ class GitleaksScanner(Scanner):
     name = "gitleaks"
     category = VulnerabilityCategory.SECRET
     install_hint = (
-        "Install Gitleaks (https://github.com/gitleaks/gitleaks#installing), e.g. "
-        "`winget install Gitleaks.Gitleaks` or `brew install gitleaks`, or set "
-        f"{ENV_BINARY} to the binary path."
+        f"Run `reposhield setup` to install it, or set {ENV_BINARY} to the binary path."
     )
 
     def __init__(self, binary: str | None = None) -> None:

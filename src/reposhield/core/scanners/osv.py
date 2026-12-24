@@ -219,8 +219,7 @@ class OsvScanner(Scanner):
     name = "osv-scanner"
     category = VulnerabilityCategory.DEPENDENCY
     install_hint = (
-        "Install OSV-Scanner (https://google.github.io/osv-scanner/installation/), e.g. "
-        f"`winget install Google.OSVScanner` or `brew install osv-scanner`, or set {ENV_BINARY}."
+        f"Run `reposhield setup` to install it, or set {ENV_BINARY} to the binary path."
     )
 
     def __init__(self, binary: str | None = None) -> None:
