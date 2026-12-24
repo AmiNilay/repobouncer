@@ -9,7 +9,9 @@ import threading
 import time
 from collections import defaultdict, deque
 
-_SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2**14, 8, 1
+# One of OWASP's recommended scrypt settings. It needs 16 MiB per login; the equivalent N=2**17, p=1 needs
+# 128 MiB, so a burst of logins could exhaust a small server's memory.
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2**14, 8, 5
 MIN_PASSWORD_LENGTH = 12
 
 
@@ -29,6 +31,11 @@ def verify_password(password: str, stored: str) -> bool:
         return hmac.compare_digest(digest, base64.b64decode(digest_b64))
     except (ValueError, TypeError):
         return False
+
+
+def needs_rehash(stored: str) -> bool:
+    """True if ``stored`` was made with other settings than the current ones."""
+    return not stored.startswith(f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}$")
 
 
 # A valid hash used to equalize timing when the account does not exist (no user enumeration).

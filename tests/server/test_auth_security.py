@@ -3,8 +3,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import select
 
-from repobouncer.server.models import ApiToken, AuditLog
-from repobouncer.server.security import RateLimiter, hash_password, hash_token, verify_password
+from repobouncer.server import security
+from repobouncer.server.models import ApiToken, AuditLog, User
+from repobouncer.server.security import RateLimiter, hash_password, hash_token, needs_rehash, verify_password
 from tests.server.conftest import PASSWORD, make_client, register_login
 
 
@@ -105,6 +106,31 @@ def test_password_hashing_properties():
     assert h1 != h2 and PASSWORD not in h1
     assert verify_password(PASSWORD, h1) and not verify_password("wrong", h1)
     assert not verify_password(PASSWORD, "garbage") and not verify_password(PASSWORD, "md5$1$2$3$4$5")
+
+
+def test_old_password_hash_works_and_is_upgraded_at_login(client, alice, monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr(security, "_SCRYPT_P", 1)  # the setting before it was strengthened
+        old = hash_password(PASSWORD)
+    assert old.startswith("scrypt$16384$8$1$") and needs_rehash(old)
+
+    def stored(new=None):
+        with client.app.state.session_factory() as db:
+            user = db.scalar(select(User).where(User.email == "alice@example.com"))
+            if new:
+                user.password_hash = new
+                db.commit()
+            return user.password_hash
+
+    def login(password):
+        return client.post("/api/v1/auth/login", json={"email": "alice@example.com", "password": password}).status_code
+
+    stored(old)
+    assert login("wrong-password-1") == 401 and stored() == old
+    assert login(PASSWORD) == 200
+    upgraded = stored()
+    assert upgraded.startswith("scrypt$16384$8$5$") and not needs_rehash(upgraded)
+    assert login(PASSWORD) == 200 and stored() == upgraded  # upgraded once, not at every login
 
 
 def test_rate_limiter_window():

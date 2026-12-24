@@ -23,6 +23,7 @@ from repobouncer.server.security import (
     MIN_PASSWORD_LENGTH,
     hash_password,
     hash_token,
+    needs_rehash,
     new_token,
     verify_password,
 )
@@ -74,6 +75,8 @@ def login(body: Credentials, request: Request, db: Session = Depends(get_db),
         write_audit(db, request, user.id if user else None, "login_failed", body.email)
         raise HTTPException(401, "Invalid email or password")
     pair_limiter.reset(f"{ip}:{body.email}")
+    if needs_rehash(user.password_hash):  # the plain password is only known now; saved by _issue below
+        user.password_hash = hash_password(body.password)
     expires = datetime.now(timezone.utc) + timedelta(hours=settings.session_hours)
     _, plain = _issue(db, user, "session", "session", expires)
     write_audit(db, request, user.id, "login", body.email)

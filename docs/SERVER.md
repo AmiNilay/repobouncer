@@ -8,7 +8,7 @@ The command-line tool works without any of this.
 (the first registered user becomes admin; further sign-ups are closed unless enabled), `REPOBOUNCER_CORS_ORIGINS`,
 `REPOBOUNCER_TRUST_PROXY`. Create the schema with `alembic upgrade head`.
 Workflow: `repobouncer scan` -> `REPOBOUNCER_TOKEN=... repobouncer upload --repo-id N`.
-Security: scrypt password hashes; opaque bearer tokens stored only as SHA-256 hashes and shown once; per-IP/email login
+Security: scrypt password hashes (OWASP-recommended cost; older hashes are upgraded at the next login); opaque bearer tokens stored only as SHA-256 hashes and shown once; per-IP/email login
 throttling and request rate limits (in-process: use a shared store when running several workers); body-size limits;
 strict input validation (validation errors never echo submitted values); security headers; generic 500 responses with a
 request id; every query is scoped to the owner (foreign resources return 404); an admin-only audit log that never records
