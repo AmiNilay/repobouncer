@@ -9,6 +9,7 @@ import pytest
 
 from repobouncer.core.config.loader import load_config
 from repobouncer.core.engine.orchestrator import run_scan
+from repobouncer.core.scanners.agent_scan import AgentScanner
 from repobouncer.core.scanners.config_scan import ConfigScanner
 from repobouncer.core.scanners.gitleaks import GitleaksScanner
 from repobouncer.core.scanners.osv import OsvScanner
@@ -20,15 +21,16 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture(scope="module")
 def report(gitleaks_binary, osv_binary, semgrep_binary):
     cfg = load_config(ROOT / ".repobouncer.yaml")
-    scanners = [GitleaksScanner(gitleaks_binary), OsvScanner(osv_binary), SemgrepScanner(semgrep_binary), ConfigScanner()]
+    scanners = [GitleaksScanner(gitleaks_binary), OsvScanner(osv_binary), SemgrepScanner(semgrep_binary), ConfigScanner(),
+                AgentScanner()]
     # scratch_*.py helper scripts are throwaway and not part of the product
-    return run_scan(ROOT, cfg, ["secrets", "dependencies", "code", "configuration"], scanners=scanners)
+    return run_scan(ROOT, cfg, ["secrets", "dependencies", "code", "configuration", "agents"], scanners=scanners)
 
 
 def test_all_scanners_ran(report):
     if report.summary.scanners_failed:
         pytest.skip(f"scanner unavailable (offline?): {report.summary.scanners_failed}")
-    assert len(report.summary.scanners_run) == 4
+    assert len(report.summary.scanners_run) == 5
 
 
 def test_no_findings_in_product_source(report):

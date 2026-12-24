@@ -94,6 +94,10 @@ class ScannerConfig(BaseModel):
         default=True,
         description="Enable configuration file scanning (Docker, CI workflows)."
     )
+    enable_agents: bool = Field(
+        default=True,
+        description="Enable checks of AI coding tool and editor settings that run commands by themselves."
+    )
     semgrep_rulesets: list[str] = Field(
         default_factory=lambda: ["p/python", "p/javascript", "p/typescript", "p/java", "p/security-audit"],
         description="Semgrep registry rule packs (p/<name> or r/<name> only).",

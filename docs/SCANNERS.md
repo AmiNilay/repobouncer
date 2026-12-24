@@ -31,6 +31,25 @@ ERROR=HIGH (CRITICAL when impact and confidence are both HIGH), WARNING=MEDIUM, 
 (pwn-request, script injection, pipe-to-shell, unpinned actions, write-all), `.npmrc`, disabled TLS verification.
 Nothing from the scanned repo is executed.
 
+**AI tool and editor settings (native, offline).** Finds what a project makes these tools do by themselves: Claude Code,
+Codex, Cursor, Copilot, Gemini CLI, VS Code and dev containers. It reads their hooks, MCP servers, automatic tasks,
+environment settings, approval settings and instruction files, plus any project script that a hook starts.
+
+| Finding | Blocks a scan? |
+|---|---|
+| A command that downloads and runs code, hides itself, or sends keys away | Yes |
+| A setting that swaps programs such as `git`, or turns off all approval prompts | Yes |
+| Invisible text in instruction files | Yes |
+| An ordinary hook, MCP server or automatic task | No. It is listed for review |
+| A file that can't be read, or links outside the project | No. It is listed for review |
+
+`repobouncer check` runs only this scanner. It ignores the project's `.repobouncer.yaml`, because a hostile project would use
+that file to excuse itself. It also skips `node_modules`. What it can't see:
+* a command that looks ordinary but starts a harmful program, such as `npm test`. Scripts named directly in a hook are read, but
+  not what those scripts start in turn
+* the `.git` folder. In a downloaded archive (not a clone), Git's own settings can also run commands
+* plugins or MCP servers fetched from the internet, other tools' settings, and settings outside the folder you name
+
 ## Policy and exceptions
 `.repobouncer.yaml` sets `fail_on_severity`, `block_on_secrets`, `block_on_critical_sast`, `max_allowed_findings`, path
 and rule exclusions, scanner toggles and timeouts. Only **confirmed** findings block. `exceptions` entries require a

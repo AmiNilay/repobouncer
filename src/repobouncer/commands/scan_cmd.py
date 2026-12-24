@@ -33,10 +33,11 @@ class OutputFormat(str, Enum):
     sarif = "sarif"
 
 
-def _select_modules(secrets: bool, dependencies: bool, code: bool, configuration: bool, cfg) -> list[str]:
+def _select_modules(secrets: bool, dependencies: bool, code: bool, configuration: bool, agents: bool, cfg) -> list[str]:
     explicit = [
         m for m, on in
-        (("secrets", secrets), ("dependencies", dependencies), ("code", code), ("configuration", configuration))
+        (("secrets", secrets), ("dependencies", dependencies), ("code", code), ("configuration", configuration),
+         ("agents", agents))
         if on
     ]
     if explicit:
@@ -46,6 +47,7 @@ def _select_modules(secrets: bool, dependencies: bool, code: bool, configuration
         m for m, on in (
             ("secrets", s.enable_secrets), ("dependencies", s.enable_dependencies),
             ("code", s.enable_sast), ("configuration", s.enable_configuration),
+            ("agents", s.enable_agents),
         ) if on
     ]
 
@@ -67,6 +69,7 @@ def scan(
     dependencies: bool = typer.Option(False, "--dependencies", help="Run dependency scanning."),
     code: bool = typer.Option(False, "--code", help="Run static code analysis."),
     configuration: bool = typer.Option(False, "--configuration", help="Run configuration scanning."),
+    agents: bool = typer.Option(False, "--agents", help="Check AI coding tool and editor settings that run commands by themselves."),
     config: Path | None = typer.Option(None, "--config", help="Path to a RepoBouncer config file."),
     config_ref: str | None = typer.Option(None, "--config-ref", help="Read .repobouncer.yaml from this Git commit or branch instead of the scanned files. Use the base commit in CI."),
     fmt: OutputFormat = typer.Option(OutputFormat.terminal, "--format", help="Output format."),
@@ -80,7 +83,7 @@ def scan(
         raise fail(f"not a directory: {root}")
     if config is not None and config_ref is not None:
         raise fail("use --config or --config-ref, not both")
-    if history and (staged or dependencies or code or configuration):
+    if history and (staged or dependencies or code or configuration or agents):
         raise fail("--history only looks for secrets; do not combine it with --staged or another check")
     try:
         if staged or history:
@@ -89,7 +92,7 @@ def scan(
         if history:
             report = run_history_scan(root, cfg)
         else:
-            modules = _select_modules(secrets, dependencies, code, configuration, cfg)
+            modules = _select_modules(secrets, dependencies, code, configuration, agents, cfg)
             if not modules:
                 raise fail("all scanner modules are disabled; nothing to scan")
             report = run_scan(root, cfg, modules, staged=staged)

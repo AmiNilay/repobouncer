@@ -92,7 +92,7 @@ def _policy(client: GitHubClient, token: str, req: ScanRequest) -> tuple[RepoBou
 def _enabled_modules(cfg: RepoBouncerConfig) -> list[str]:
     s = cfg.scanners
     return [m for m, on in (("secrets", s.enable_secrets), ("dependencies", s.enable_dependencies),
-                            ("code", s.enable_sast), ("configuration", s.enable_configuration)) if on]
+                            ("code", s.enable_sast), ("configuration", s.enable_configuration), ("agents", s.enable_agents)) if on]
 
 
 def build_summary(report: SecurityReport, scan: Scan, settings: Settings, note: str) -> tuple[str, str, str]:

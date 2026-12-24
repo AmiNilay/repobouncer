@@ -17,13 +17,15 @@ from pathlib import Path
 from repobouncer.core.config.schema import RepoBouncerConfig
 from repobouncer.core.engine.orchestrator import run_scan
 from repobouncer.core.models import Finding, SecurityReport
+from repobouncer.core.scanners.agent_scan import AgentScanner
 from repobouncer.core.scanners.gitleaks import GitleaksScanner
 from repobouncer.core.scanners.osv import OsvScanner
 from repobouncer.core.scanners.semgrep import SemgrepScanner
 from tests.benchmark.corpus import ALL_CASES, Case
 
 MODULE_NAMES = {"secrets": "Secrets (Gitleaks)", "dependencies": "Dependencies (OSV-Scanner)",
-                "code": "Static analysis (Semgrep)", "configuration": "Configuration (native)"}
+                "code": "Static analysis (Semgrep)", "configuration": "Configuration (native)",
+                "agents": "AI tool settings (native)"}
 
 
 def _write(root: Path, cases: list[Case]) -> None:
@@ -51,6 +53,8 @@ def _scanner(module: str, binaries: dict[str, str | None]):
         return OsvScanner(binaries["osv"])
     if module == "code":
         return SemgrepScanner(binaries["semgrep"])
+    if module == "agents":
+        return AgentScanner()
     from repobouncer.core.scanners.config_scan import ConfigScanner
 
     return ConfigScanner()
@@ -101,7 +105,7 @@ def to_markdown(results: dict) -> str:
         "These numbers describe detection **on this labeled corpus only** (`tests/benchmark/corpus.py`). They are not a",
         "claim about real-world detection rates; no scanner finds every vulnerability. Dependency results depend on the",
         "advisory database at the time of the run. Run time includes rule/advisory network lookups.", "",
-        "Caveats: the secrets and configuration cases were written alongside their rules, so those scores are",
+        "Caveats: the secrets, configuration and AI tool cases were written alongside their rules, so those scores are",
         "optimistic; the Semgrep and OSV cases test third-party engines and are the more independent measurement.",
         "Regenerate with `python -m tests.benchmark.runner --write docs/BENCHMARKS.md`.", "",
         "| Module | Detected | Detection rate | False positives | FP rate | Scan time |", "|---|---|---|---|---|---|",

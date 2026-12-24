@@ -4,6 +4,7 @@ from __future__ import annotations
 import typer
 
 from repobouncer import __version__
+from repobouncer.commands.check_cmd import check
 from repobouncer.commands.hooks_cmd import install_hooks, uninstall_hooks
 from repobouncer.commands.init_cmd import init
 from repobouncer.commands.report_cmd import report
@@ -39,6 +40,7 @@ app.command("setup")(setup)
 app.command("doctor")(doctor)
 app.command("init")(init)
 app.command("scan")(scan)
+app.command("check")(check)
 app.command("report")(report)
 app.command("install-hooks")(install_hooks)
 app.command("uninstall-hooks")(uninstall_hooks)

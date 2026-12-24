@@ -80,7 +80,7 @@ def test_scan_module_flags_select_modules(tmp_path, monkeypatch):
     runner.invoke(app, ["scan", str(tmp_path), "--secrets", "--code", "--no-save"])
     assert seen["m"] == ["secrets", "code"]
     runner.invoke(app, ["scan", str(tmp_path), "--no-save"])
-    assert seen["m"] == ["secrets", "dependencies", "code", "configuration"]
+    assert seen["m"] == ["secrets", "dependencies", "code", "configuration", "agents"]
 
 
 def test_scan_bad_inputs(tmp_path, monkeypatch):

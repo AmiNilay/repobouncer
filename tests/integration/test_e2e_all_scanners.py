@@ -29,7 +29,7 @@ def test_mixed_repo_reports_every_category(tmp_path, all_tools):
         pytest.skip(f"scanner unavailable (offline?): {data['summary']['scanners_failed']}")
     assert r.exit_code == 1 and not data["policy_passed"]
     assert {f["category"] for f in data["findings"]} == {"SECRET", "SAST", "DEPENDENCY", "CONFIGURATION"}
-    assert set(data["summary"]["scanners_run"]) == {"gitleaks", "osv-scanner", "semgrep", "config-scanner"}
+    assert set(data["summary"]["scanners_run"]) == {"gitleaks", "osv-scanner", "semgrep", "config-scanner", "agent-scanner"}
     assert fake_github_pat() not in r.stdout
 
 

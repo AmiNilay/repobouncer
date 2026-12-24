@@ -137,6 +137,7 @@ scanners:
   enable_dependencies: true    # OSV-Scanner dependency vulnerability checks
   enable_sast: true            # Semgrep & static application security checks
   enable_configuration: true   # Dockerfile and CI workflow inspection
+  enable_agents: true          # AI coding tool and editor settings that run commands by themselves
   # Semgrep registry packs (only p/<name> or r/<name> are accepted)
   semgrep_rulesets: ["p/python", "p/javascript", "p/typescript", "p/java", "p/security-audit"]
   scanner_timeout_seconds: 120  # Maximum seconds per scanner

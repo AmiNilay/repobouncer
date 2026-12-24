@@ -10,6 +10,7 @@ FLOORS = {
     "dependencies": (0.85, 0.15),
     "code": (0.55, 0.15),
     "configuration": (0.90, 0.10),
+    "agents": (0.90, 0.10),
 }
 
 

@@ -30,6 +30,20 @@ checks, then gives you one report and one pass or fail result. Its Git hook can 
 | **Packages** | Known vulnerabilities in Python and JavaScript dependencies | [OSV-Scanner](https://google.github.io/osv-scanner/) |
 | **Code** | Risky patterns in Python, JavaScript, TypeScript and Java | [Semgrep](https://semgrep.dev) |
 | **Configuration** | Unsafe Dockerfiles, Compose files, `.env` files, GitHub Actions and `.npmrc` | Built in |
+| **AI tools** | Settings that make Claude Code, Codex, Cursor, Copilot, Gemini CLI or VS Code run commands by themselves | Built in |
+
+## Is this project safe to open?
+
+Some projects run commands as soon as you open them in an AI coding tool or editor. Check a project you don't know before you
+open it:
+
+```sh
+repobouncer check path/to/project
+```
+
+It lists every hook, MCP server and automatic task it finds, and warns you about dangerous ones, such as a fake `git` or text
+hidden from you but not from the AI. It works offline, needs no other scanners and runs nothing from the project. It can't prove a
+project is safe: see [what it checks and misses](docs/SCANNERS.md).
 
 ## Quick start
 
@@ -76,9 +90,10 @@ repobouncer install-hooks   # adds the Git pre-commit hook
 |---|---|
 | `repobouncer setup` | Install the scanners |
 | `repobouncer doctor` | Check that everything needed is installed and working |
+| `repobouncer check` | List what a project would run by itself in an AI tool or editor |
 | `repobouncer scan` | Scan the current folder, or the one you name |
 | `repobouncer scan --staged` | Scan only what is staged in Git |
-| `repobouncer scan --secrets` | Run one check. Also `--dependencies`, `--code` and `--configuration` |
+| `repobouncer scan --secrets` | Run one check. Also `--dependencies`, `--code`, `--configuration` and `--agents` |
 | `repobouncer scan --format html -o report.html` | Save a report you can open in a browser. `json` and `sarif` work too |
 | `repobouncer scan --history` | Look for secrets in all past commits, including deleted files |
 | `repobouncer scan --config-ref REF` | Read the settings from a trusted commit. Use this in CI |
