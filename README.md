@@ -145,7 +145,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: AmiNilay/repobouncer@v0.2.0
+      - uses: AmiNilay/repobouncer@v0.3.0
 ```
 
 It installs the scanners, fails when your policy does, and shows findings on the Security tab and on pull requests. The settings

@@ -40,10 +40,10 @@
     <h1>Catch the leaked key before you commit it</h1>
     <p>RepoBouncer is a free command-line tool that checks your code for secrets, vulnerable packages, risky code and unsafe configuration. Add its Git hook and it stops the commit when it finds something serious.</p>
     <p class="actions">
-      <a class="button" href="https://github.com/AmiNilay/repobouncer/archive/refs/tags/v0.2.0.zip">Download v0.2.0 (.zip)</a>
+      <a class="button" href="https://github.com/AmiNilay/repobouncer/archive/refs/tags/v0.3.0.zip">Download v0.3.0 (.zip)</a>
       <a class="button plain" href="https://github.com/AmiNilay/repobouncer">View on GitHub</a>
     </p>
-    <p class="note">Version 0.2.0, Apache 2.0 license. Needs Python 3.10 or newer. <a href="#install">See the install steps</a></p>
+    <p class="note">Version 0.3.0, Apache 2.0 license. Needs Python 3.10 or newer. <a href="#install">See the install steps</a></p>
   </div>
   <figure class="sheet">
     <div class="file" data-demo="settings"><h2>settings.py</h2>
@@ -65,13 +65,14 @@
 </section>
 
 <section class="band" id="checks">
-  <h2>Four checks, one command</h2>
-  <p class="lead">RepoBouncer runs three established open-source scanners alongside its own configuration checks, then gives you one report and one pass or fail result.</p>
+  <h2>Five checks, one command</h2>
+  <p class="lead">RepoBouncer runs three established open-source scanners alongside its own checks of configuration and AI tool settings, then gives you one report and one pass or fail result.</p>
   <dl class="checks">
     <div><dt>Secrets</dt><dd>API tokens, private keys and database passwords. Values are redacted before they reach any report.</dd><dd class="by">Gitleaks</dd></div>
     <div><dt>Packages</dt><dd>Known vulnerabilities in Python and JavaScript dependencies, with the fixed version when the advisory lists one.</dd><dd class="by">OSV-Scanner</dd></div>
     <div><dt>Code</dt><dd>Risky patterns such as command injection and weak cryptography in Python, JavaScript, TypeScript and Java.</dd><dd class="by">Semgrep</dd></div>
     <div><dt>Configuration</dt><dd>Dockerfiles, Compose files, .env files, GitHub Actions, .npmrc and disabled TLS checks.</dd><dd class="by">Built in, works offline</dd></div>
+    <div><dt>AI tools</dt><dd>Settings that make Claude Code, Codex, Cursor, Copilot, Gemini CLI or VS Code run commands by themselves.</dd><dd class="by">Built in, works offline</dd></div>
   </dl>
 </section>
 
@@ -84,6 +85,7 @@
       <li>Says so when a scanner could not run, and never counts that as clean</li>
       <li>Writes reports for the terminal, or as HTML, JSON or SARIF</li>
       <li>Searches your Git history for leaked secrets, including in deleted files</li>
+      <li>Lists what an unfamiliar project would run by itself, before you open it in an AI tool or editor</li>
       <li>Runs on GitHub pull requests with a ready-made action</li>
       <li>Records who approved each exception, why, and when it expires</li>
       <li>Never executes the code it scans</li>
@@ -93,6 +95,7 @@
     <h2>What it doesn’t do</h2>
     <ul>
       <li>Prove that your code is safe. A clean scan can still miss problems</li>
+      <li>Prove that a project is safe to open. An ordinary command such as <code>npm test</code> can still start something harmful</li>
       <li>Fix anything for you. It suggests a fix, and you make the change</li>
       <li>Force anyone to use it. <code>git commit --no-verify</code> skips the hook, so add a required check in CI as well</li>
       <li>Protect its own settings. Anyone who can edit <code>.repobouncer.yaml</code> can add exceptions, so review changes to it like code. The GitHub action uses the settings from before a pull request</li>
@@ -106,8 +109,8 @@
   <ol class="steps">
     <li>
       <h3>Install RepoBouncer</h3>
-      <p>You need Python 3.10 or newer, Git and <a href="https://pipx.pypa.io/stable/">pipx</a>. This installs version 0.2.0 from GitHub.</p>
-      <pre><code>pipx install git+https://github.com/AmiNilay/repobouncer.git@v0.2.0</code></pre>
+      <p>You need Python 3.10 or newer, Git and <a href="https://pipx.pypa.io/stable/">pipx</a>. This installs version 0.3.0 from GitHub.</p>
+      <pre><code>pipx install git+https://github.com/AmiNilay/repobouncer.git@v0.3.0</code></pre>
       <p class="note">Downloaded the .zip instead? Extract it, open a terminal in the extracted folder and run <code>pipx install .</code></p>
     </li>
     <li>
@@ -128,6 +131,12 @@ repobouncer scan --format html -o report.html</code></pre>
       <pre><code>repobouncer init
 repobouncer install-hooks</code></pre>
       <p class="note">To remove the hook, run <code>repobouncer uninstall-hooks</code>.</p>
+    </li>
+    <li>
+      <h3>Check a project before you open it</h3>
+      <p>Some projects run commands as soon as you open them in an AI tool or editor. This lists those commands and warns about dangerous ones, without running anything.</p>
+      <pre><code>repobouncer check path/to/project</code></pre>
+      <p class="note">This check works offline and doesn’t need the scanners from step 2.</p>
     </li>
   </ol>
   <h3>What the result means</h3>

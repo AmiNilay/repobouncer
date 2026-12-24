@@ -15,4 +15,4 @@ jobs:
       - uses: actions/checkout@v7   # for the strongest protection, pin both actions to a full commit SHA
         with:
           persist-credentials: true   # private repositories need this to read the policy from the base commit
-      - uses: AmiNilay/repobouncer@v0.2.0
+      - uses: AmiNilay/repobouncer@v0.3.0
