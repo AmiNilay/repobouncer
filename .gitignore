@@ -12,3 +12,6 @@ build/
 *.db
 .env
 .venv-tools/
+.coverage
+.coverage.*
+htmlcov/
