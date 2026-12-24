@@ -77,7 +77,7 @@ reposhield install-hooks   # adds the Git pre-commit hook
 | `reposhield scan` | Scan the current folder, or the one you name |
 | `reposhield scan --staged` | Scan only what is staged in Git |
 | `reposhield scan --secrets` | Run one check. Also `--dependencies`, `--code` and `--configuration` |
-| `reposhield scan --format html -o report.html` | Save a report you can open in a browser. `json` works too |
+| `reposhield scan --format html -o report.html` | Save a report you can open in a browser. `json` and `sarif` work too |
 | `reposhield scan --history` | Look for secrets in all past commits, including deleted files |
 | `reposhield scan --config-ref REF` | Read the settings from a trusted commit. Use this in CI |
 | `reposhield report` | Show the last full scan again |
@@ -112,9 +112,34 @@ Expired exceptions stop applying, and every exception used appears in the report
 
 ## Use it in CI
 
-A Git hook can be skipped, so add a required CI check as well. Start from the
-[GitHub Actions](docs/ci/github-actions.yml) or [GitLab CI](docs/ci/gitlab-ci.yml) example. Both read the settings from the
-base commit, so a pull request can't relax its own checks.
+A Git hook can be skipped, so add a required CI check as well. On GitHub, save this as `.github/workflows/reposhield.yml`:
+
+```yaml
+name: reposhield
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: AmiNilay/reposhield@v0.2.0
+```
+
+It installs the scanners, fails when your policy does, and shows findings on the Security tab and on pull requests. The settings
+come from the base commit, so a pull request can't relax its own checks.
+
+- It needs a Linux runner.
+- Showing findings inside GitHub works on public repositories. Private ones need GitHub Code Security. Without it, set
+  `upload: "false"` and read the results in the job log.
+- Pull requests from forks are scanned too, but GitHub doesn't let them upload findings.
+
+For GitLab, start from the [GitLab CI example](docs/ci/gitlab-ci.yml).
 
 ## What it doesn't do
 

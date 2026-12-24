@@ -20,6 +20,7 @@ from reposhield.core.git.repo import GitError, find_repo_root
 from reposhield.core.models import SecurityReport
 from reposhield.core.reporting.html_report import render_html
 from reposhield.core.reporting.json_report import report_to_json, write_json_report
+from reposhield.core.reporting.sarif_report import render_sarif
 from reposhield.ui.terminal import render_report
 
 LAST_SCAN = Path(".reposhield") / "last-scan.json"
@@ -29,6 +30,7 @@ class OutputFormat(str, Enum):
     terminal = "terminal"
     json = "json"
     html = "html"
+    sarif = "sarif"
 
 
 def _select_modules(secrets: bool, dependencies: bool, code: bool, configuration: bool, cfg) -> list[str]:
@@ -68,7 +70,7 @@ def scan(
     config: Path | None = typer.Option(None, "--config", help="Path to a RepoShield config file."),
     config_ref: str | None = typer.Option(None, "--config-ref", help="Read .reposhield.yaml from this Git commit or branch instead of the scanned files. Use the base commit in CI."),
     fmt: OutputFormat = typer.Option(OutputFormat.terminal, "--format", help="Output format."),
-    output: Path | None = typer.Option(None, "--output", "-o", help="Also write the report to this file (HTML with --format html, otherwise JSON)."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Also write the report to this file (HTML or SARIF if chosen with --format, otherwise JSON)."),
     no_evidence: bool = typer.Option(False, "--no-evidence", help="Omit code excerpts from HTML output."),
     no_save: bool = typer.Option(False, "--no-save", help="Do not save .reposhield/last-scan.json."),
 ) -> None:
@@ -99,6 +101,8 @@ def scan(
     elif fmt is OutputFormat.html:
         if output is None:
             typer.echo(render_html(report, include_evidence=not no_evidence))
+    elif fmt is OutputFormat.sarif and output is None:
+        typer.echo(render_sarif(report))
     else:
         render_report(console, report)
 
@@ -108,6 +112,9 @@ def scan(
             if fmt is OutputFormat.html and target == output:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(render_html(report, include_evidence=not no_evidence), encoding="utf-8")
+            elif fmt is OutputFormat.sarif and target == output:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(render_sarif(report), encoding="utf-8")
             else:
                 write_json_report(report, target)
         except OSError as err:

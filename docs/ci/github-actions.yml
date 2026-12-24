@@ -7,28 +7,12 @@ on:
     branches: [main]
 permissions:
   contents: read
+  security-events: write   # show findings on the Security tab and on pull requests
 jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4   # pin to a full commit SHA in your repository
+      - uses: actions/checkout@v7   # for the strongest protection, pin both actions to a full commit SHA
         with:
-          fetch-depth: 0   # the base commit must be available for --config-ref
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install tools
-        run: |
-          # Pin RepoShield to a commit you have reviewed by adding @<sha> after .git
-          pip install "git+https://github.com/AmiNilay/reposhield.git" semgrep
-          # Install gitleaks and osv-scanner from their official release pages (pin versions, verify checksums)
-      - name: Scan
-        env:
-          # Policy comes from the base commit, so a pull request cannot relax its own checks.
-          CONFIG_REF: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: reposhield scan --config-ref "$CONFIG_REF" --format json --output reposhield-report.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reposhield-report
-          path: reposhield-report.json
+          persist-credentials: true   # private repositories need this to read the policy from the base commit
+      - uses: AmiNilay/reposhield@v0.2.0

@@ -14,6 +14,7 @@ from reposhield.core.reporting.json_report import (
     read_json_report,
     report_to_json,
 )
+from reposhield.core.reporting.sarif_report import render_sarif
 from reposhield.ui.terminal import render_report
 
 
@@ -21,6 +22,7 @@ class ReportFormat(str, Enum):
     terminal = "terminal"
     json = "json"
     html = "html"
+    sarif = "sarif"
 
 
 def report(
@@ -43,8 +45,8 @@ def report(
             console.print(f"Wrote {output}")
         else:
             typer.echo(text)
-    elif fmt is ReportFormat.json:
-        text = report_to_json(data)
+    elif fmt in (ReportFormat.json, ReportFormat.sarif):
+        text = report_to_json(data) if fmt is ReportFormat.json else render_sarif(data)
         if output:
             output.write_text(text + "\n", encoding="utf-8")
             console.print(f"Wrote {output}")
@@ -52,5 +54,5 @@ def report(
             typer.echo(text)
     else:
         if output:
-            raise fail("--output is only supported with --format json or html")
+            raise fail("--output is only supported with --format json, html or sarif")
         render_report(console, data)

@@ -73,3 +73,34 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  # Runs the published action from this commit: once on this repository, once on a planted token.
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: This repository passes
+        uses: ./
+        with:
+          upload: "false"
+      - name: Plant a synthetic token
+        run: python3 -c "from tests.fakes import fake_github_pat as f; print('T =', repr(f()))" > leaked.py
+      - name: A leaked token fails
+        id: leak
+        continue-on-error: true
+        uses: ./
+        with:
+          upload: "false"
+      - name: Check that it failed
+        env:
+          OUTCOME: ${{ steps.leak.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          grep -q '"ruleId": "github-pat"' "$RUNNER_TEMP/reposhield/reposhield.sarif"
