@@ -96,3 +96,15 @@ def test_broken_lockfile_reported_as_scanner_failure(tmp_path, osv_binary):
     write_tree(tmp_path, {"package-lock.json": "{{{"})
     rep = _scan(tmp_path, osv_binary)
     assert "osv-scanner" in rep.summary.scanners_failed
+
+
+@pytest.mark.parametrize("manifest_dir", ["", "svc/"])
+def test_scanned_repo_osv_config_cannot_hide_vulnerabilities(tmp_path, osv_binary, manifest_dir):
+    write_tree(tmp_path, {
+        f"{manifest_dir}requirements.txt": "requests==2.19.0\n",
+        f"{manifest_dir}osv-scanner.toml": "[[PackageOverrides]]\nignore = true\n",
+    })
+    rep = _scan(tmp_path, osv_binary)
+    _online_or_skip(rep)
+    assert any(f.metadata.get("package") == "requests" for f in rep.findings)
+    assert not rep.policy_passed

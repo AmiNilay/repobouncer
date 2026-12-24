@@ -283,7 +283,11 @@ class OsvScanner(Scanner):
 
             if not lock_args:
                 return findings
-            args = [binary, "scan", "source", "--format", "json", *lock_args]
+            # An explicit (empty) config stops OSV-Scanner from loading an osv-scanner.toml found beside a
+            # manifest, which would let the scanned repository silence its own vulnerabilities.
+            osv_config = Path(tmp) / "osv-scanner.toml"
+            osv_config.write_text("", encoding="utf-8")
+            args = [binary, "scan", "source", "--format", "json", "--config", str(osv_config), *lock_args]
             try:
                 proc = run_command(args, timeout=ctx.timeout)
             except CommandError as err:

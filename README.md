@@ -47,7 +47,8 @@ not block. Secrets are redacted before they enter any finding, report or log. Gi
 `pnpm-lock.yaml`, `yarn.lock` (also `poetry.lock`, `Pipfile.lock`, `uv.lock`). `package.json` alone cannot be checked, so a
 missing lockfile is reported as an INFO notice. **Privacy:** package names and versions (never source) are sent to
 osv.dev (and deps.dev for transitive resolution). Severity comes only from advisory data (CVSS bands, else the advisory's
-label, else *unknown* = INFO); fixed versions appear only when the advisory lists them.
+label, else *unknown* = INFO); fixed versions appear only when the advisory lists them. A scanned repo's
+`osv-scanner.toml` is ignored, so it cannot hide vulnerabilities; use `exceptions` in `.reposhield.yaml` instead.
 
 **Static analysis (Semgrep).** Registry packs from `scanners.semgrep_rulesets` (only `p/` and `r/` ids accepted).
 `--metrics=off`; source is never uploaded. Repo `.gitignore`/`.semgrepignore` files are ignored so they cannot hide code.
