@@ -11,6 +11,9 @@ from reposhield.core.security.paths import UnsafePathError, resolve_inside, safe
 from reposhield.core.security.process import CommandError, run_command
 
 
+_SUBMODULE_MODE = "160000"
+
+
 class GitError(RuntimeError):
     """A git operation failed."""
 
@@ -32,9 +35,15 @@ def find_repo_root(start: Path) -> Path:
 
 
 def staged_files(root: Path) -> list[str]:
-    """Repo-relative paths of added/copied/modified/renamed staged files."""
-    out = _git(root, "-c", "core.quotepath=off", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z")
-    return [p for p in out.decode("utf-8", "replace").split("\0") if p]
+    """Repo-relative paths of staged files that have content to scan.
+
+    Includes type changes (e.g. a symlink replaced by a regular file). A rename is listed under its new
+    name. Submodules are skipped: they only record a commit id whose content is in another repository.
+    """
+    out = _git(root, "diff", "--cached", "--raw", "--no-renames", "--diff-filter=ACMT", "-z")
+    fields = out.decode("utf-8", "replace").split("\0")
+    # Each entry is two fields: ":<old mode> <new mode> <old id> <new id> <status>" and the path.
+    return [path for meta, path in zip(fields[::2], fields[1::2]) if meta.split()[1] != _SUBMODULE_MODE]
 
 
 def head_info(root: Path) -> tuple[str | None, str | None]:
