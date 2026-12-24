@@ -1,0 +1,46 @@
+name: publish release
+# Publishes a GitHub release for every docs/releases/<tag>.md whose tag exists and has no release yet.
+# To release: add the notes file, then push main and the tag. Existing releases are never changed.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: ["docs/releases/**"] # GitHub ignores this filter for tags
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # needed to create a release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish missing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ ! -f "docs/releases/$GITHUB_REF_NAME.md" ]; then
+            echo "::error::Add docs/releases/$GITHUB_REF_NAME.md with the release notes before pushing the tag."
+            exit 1
+          fi
+          for notes in docs/releases/v*.md; do
+            tag="$(basename "$notes" .md)"
+            if [ -z "$(git ls-remote origin "refs/tags/$tag")" ]; then
+              echo "$tag: no tag yet, skipped"
+            elif gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag: already published, skipped"
+            else
+              gh release create "$tag" --verify-tag --title "RepoBouncer $tag" --notes-file "$notes"
+            fi
+          done
