@@ -54,7 +54,7 @@ def test_scan_blocking_finding_exits_one_with_alert(tmp_path, fake_registry):
 
 def test_scan_unavailable_scanner_is_incomplete_not_clean(tmp_path, monkeypatch):
     monkeypatch.delenv("REPOSHIELD_SEMGREP_PATH", raising=False)
-    monkeypatch.setattr("shutil.which", lambda _: None)
+    monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda _: None)
     r = runner.invoke(app, ["scan", str(tmp_path), "--code", "--no-save"])  # semgrep still pending
     assert r.exit_code == 2
     assert "SKIPPED" in r.stdout and "incomplete" in r.stdout

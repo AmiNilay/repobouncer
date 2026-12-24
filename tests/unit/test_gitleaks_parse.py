@@ -80,7 +80,7 @@ def test_generated_config_uses_defaults_and_anchored_exclusions(tmp_path):
 
 def test_missing_binary_is_unavailable(monkeypatch):
     monkeypatch.delenv("REPOSHIELD_GITLEAKS_PATH", raising=False)
-    monkeypatch.setattr("shutil.which", lambda _: None)
+    monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda _: None)
     with pytest.raises(ScannerUnavailableError) as exc:
         GitleaksScanner().check_available()
     assert "Install Gitleaks" in str(exc.value)

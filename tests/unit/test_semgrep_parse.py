@@ -77,7 +77,7 @@ def test_valid_rulesets_and_empty():
 
 def test_missing_binary(monkeypatch):
     monkeypatch.delenv("REPOSHIELD_SEMGREP_PATH", raising=False)
-    monkeypatch.setattr("shutil.which", lambda _: None)
+    monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda _: None)
     with pytest.raises(ScannerUnavailableError):
         SemgrepScanner().check_available()
 

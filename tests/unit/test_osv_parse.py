@@ -128,7 +128,7 @@ def test_package_json_dependency_count():
 
 def test_missing_binary(monkeypatch):
     monkeypatch.delenv("REPOSHIELD_OSV_PATH", raising=False)
-    monkeypatch.setattr("shutil.which", lambda _: None)
+    monkeypatch.setattr("reposhield.core.scanners.binaries.find_program", lambda _: None)
     with pytest.raises(ScannerUnavailableError) as exc:
         OsvScanner().check_available()
     assert "OSV-Scanner" in str(exc.value)
