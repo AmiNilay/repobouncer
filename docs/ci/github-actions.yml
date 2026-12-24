@@ -19,7 +19,8 @@ jobs:
           python-version: "3.12"
       - name: Install tools
         run: |
-          pip install reposhield semgrep
+          # Pin RepoShield to a commit you have reviewed by adding @<sha> after .git
+          pip install "git+https://github.com/AmiNilay/reposhield.git" semgrep
           # Install gitleaks and osv-scanner from their official release pages (pin versions, verify checksums)
       - name: Scan
         env:
